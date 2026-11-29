@@ -1,0 +1,105 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isBanned() {
+      return (request.auth.token.keys().hasAny(['banned']) && request.auth.token.banned == true)
+        || firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.isBanned == true;
+    }
+
+    function isActiveUser() {
+      return isSignedIn() && !isBanned();
+    }
+
+    function isAdmin() {
+      return isActiveUser()
+        && request.auth.token.keys().hasAny(['role'])
+        && request.auth.token.role == 'admin'
+        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    function isTeacherOrAdmin() {
+      return isActiveUser()
+        && request.auth.token.keys().hasAny(['role'])
+        && request.auth.token.role in ['teacher', 'admin']
+        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role in ['teacher', 'admin'];
+    }
+
+    // Yalnızca JPEG, PNG ve WEBP (XSS riski taşıyan SVG ve diğer MIME tipleri engellidir)
+    // Maksimum dosya boyutu: 5 MB
+    function isValidImage() {
+      return request.resource != null
+        && request.resource.size > 0
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType in ['image/jpeg', 'image/png', 'image/webp']
+        && request.resource.name.matches('.*\\.(jpg|jpeg|png|webp|JPG|JPEG|PNG|WEBP)$');
+    }
+
+    // 1. Öğrenci Soru Görselleri (Havuzdaki öğretmen ve öğrenciler inceleyebilir)
+    match /questions/{studentId}/{fileName} {
+      allow read: if isActiveUser();
+      allow create, update: if isActiveUser()
+        && request.auth.uid == studentId
+        && isValidImage();
+      allow delete: if isActiveUser() && (
+        request.auth.uid == studentId || isAdmin()
+      );
+    }
+
+    // 2. Resmi Öğretmen Çözüm Görselleri (Yalnızca kilitleyen öğretmen yükleyebilir)
+    match /solutions/{teacherId}/{questionId}/{fileName} {
+      allow read: if isActiveUser();
+      allow create, update: if isTeacherOrAdmin()
+        && request.auth.uid == teacherId
+        && isValidImage()
+        && firestore.get(/databases/(default)/documents/questions/$(questionId)).data.status == 'cozuluyor'
+        && firestore.get(/databases/(default)/documents/questions/$(questionId)).data.lockedBy == request.auth.uid;
+      allow delete: if isAdmin();
+    }
+
+    // 3. Öğretmen & İsteyen Öğrenci Topluluk Çözümleri
+    match /community_solutions/{userId}/{questionId}/{fileName} {
+      allow read: if isActiveUser();
+      allow create, update: if isActiveUser()
+        && request.auth.uid == userId
+        && isValidImage();
+      allow delete: if isActiveUser() && (request.auth.uid == userId || isAdmin());
+    }
+
+    // 4. Öğretmen Ders Notu Görselleri
+    match /lecture_notes/{teacherId}/{noteId}/{fileName} {
+      allow read: if isActiveUser();
+      allow create, update: if isTeacherOrAdmin()
+        && request.auth.uid == teacherId
+        && isValidImage();
+      allow delete: if isAdmin() || (isTeacherOrAdmin() && request.auth.uid == teacherId);
+    }
+
+    // 5. Profil Fotoğrafları
+    match /avatars/{userId}/{fileName} {
+      allow read: if isActiveUser();
+      allow create, update: if isActiveUser()
+        && request.auth.uid == userId
+        && isValidImage();
+      allow delete: if isActiveUser() && (request.auth.uid == userId || isAdmin());
+    }
+
+    // 6. Kimya Sohbet Görselleri
+    match /chat_images/{channelId}/{userId}/{fileName} {
+      allow read: if isActiveUser();
+      allow create, update: if isActiveUser()
+        && request.auth.uid == userId
+        && isValidImage();
+      allow delete: if isActiveUser() && (request.auth.uid == userId || isAdmin());
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

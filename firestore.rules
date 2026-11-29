@@ -1,0 +1,331 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =========================================================================
+    // YARDIMCI GÜVENLİK FONKSİYONLARI (HELPER FUNCTIONS)
+    // =========================================================================
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function userExists() {
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function userData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    // Hem Custom Claims hem de Firestore belgesi üzerinden ban kontrolü
+    function isBanned() {
+      return (request.auth.token.keys().hasAny(['banned']) && request.auth.token.banned == true)
+        || (userExists() && userData().isBanned == true);
+    }
+
+    function isActiveUser() {
+      return isSignedIn() && !isBanned();
+    }
+
+    // Rol kontrolleri: Firestore dokümanı + (varsa) JWT Custom Claim doğrulanır.
+    // Spark planda da Emulator/Blaze planda da güvenli RBAC sağlar.
+    function isAdmin() {
+      return isActiveUser()
+        && userExists()
+        && userData().role == 'admin'
+        && (!request.auth.token.keys().hasAny(['role']) || request.auth.token.role == 'admin');
+    }
+
+    function isTeacher() {
+      return isActiveUser()
+        && userExists()
+        && userData().role in ['teacher', 'admin']
+        && (!request.auth.token.keys().hasAny(['role']) || request.auth.token.role in ['teacher', 'admin']);
+    }
+
+    function currentRole() {
+      return userExists() ? userData().role : 'student';
+    }
+
+    function validTopic(topic) {
+      return topic in [
+        'TYT Kimya',
+        'AYT Kimya',
+        'Organik Kimya',
+        'Anorganik Kimya',
+        'Fizikokimya',
+        'Analitik Kimya',
+        'Biyokimya',
+        'Genel Kimya'
+      ];
+    }
+
+    // Zararlı dosya yüklemelerini engeller (yalnızca JPEG/PNG/WEBP Data URL veya HTTPS)
+    function isValidImageUrl(url) {
+      return url is string
+        && url.size() <= 490000
+        && (
+          (url.size() > 23 && url[0:23] == 'data:image/jpeg;base64,')
+          || (url.size() > 22 && url[0:22] == 'data:image/png;base64,')
+          || (url.size() > 23 && url[0:23] == 'data:image/webp;base64,')
+          || (url.size() > 8 && url[0:8] == 'https://')
+        );
+    }
+
+    // =========================================================================
+    // 1. KULLANICILAR KOLEKSİYONU (users)
+    // =========================================================================
+    match /users/{userId} {
+      allow read: if isActiveUser() || isOwner(userId);
+
+      // İstemci yalnızca kendi adına 'student' rolüyle ve bansız kayıt oluşturabilir.
+      allow create: if isOwner(userId)
+        && request.resource.data.uid == userId
+        && request.resource.data.role == 'student'
+        && request.resource.data.isBanned == false
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() >= 2
+        && request.resource.data.displayName.size() <= 60
+        && request.resource.data.keys().hasOnly([
+          'uid', 'displayName', 'photoURL', 'role', 'isBanned',
+          'gradeLevel', 'specialties', 'stats', 'createdAt', 'updatedAt'
+        ]);
+
+      // Kullanıcı kendi profilini güncellerken ASLA role, isBanned, uid veya stats alanlarına dokunamaz.
+      // Başka kullanıcının role/isBanned alanlarını yalnızca Admin güncelleyebilir.
+      allow update: if (
+        isActiveUser()
+        && isOwner(userId)
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+          'uid', 'role', 'isBanned', 'banReason', 'stats', 'createdAt'
+        ])
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() >= 2
+        && request.resource.data.displayName.size() <= 60
+      ) || (
+        isAdmin()
+        && userId != request.auth.uid
+        && request.resource.data.role in ['student', 'teacher', 'admin']
+        && request.resource.data.isBanned is bool
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'role', 'isBanned', 'banReason', 'specialties', 'updatedAt'
+        ])
+      );
+
+      allow delete: if false;
+
+      match /private/{docId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create, update: if isOwner(userId) && !isBanned();
+        allow delete: if isOwner(userId) || isAdmin();
+      }
+    }
+
+    // =========================================================================
+    // 2. SORU HAVUZU KOLEKSİYONU (questions) & TOPLULUK ÇÖZÜMLERİ
+    // =========================================================================
+    match /questions/{questionId} {
+      allow read: if isActiveUser();
+
+      allow create: if isActiveUser()
+        && request.resource.data.studentId == request.auth.uid
+        && request.resource.data.status == 'bekliyor'
+        && request.resource.data.lockedBy == null
+        && request.resource.data.solvedBy == null
+        && request.resource.data.solutionImageUrl == null
+        && validTopic(request.resource.data.topic)
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 3
+        && request.resource.data.title.size() <= 150
+        && request.resource.data.description is string
+        && request.resource.data.description.size() <= 2000
+        && isValidImageUrl(request.resource.data.imageUrl)
+        && request.resource.data.imagePath is string;
+
+      allow update: if isActiveUser() && (
+        // A) Öğretmen soruyu kilitler: 'bekliyor' -> 'cozuluyor'
+        (
+          isTeacher()
+          && (
+            resource.data.status == 'bekliyor'
+            || (resource.data.status == 'cozuluyor' && resource.data.lockExpiresAt < request.time)
+          )
+          && request.resource.data.status == 'cozuluyor'
+          && request.resource.data.lockedBy == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'status', 'lockedBy', 'lockedByName', 'lockedAt', 'lockExpiresAt', 'updatedAt'
+          ])
+        )
+        ||
+        // B) Soruyu kilitleyen öğretmen kilidi bırakır: 'cozuluyor' -> 'bekliyor'
+        (
+          isTeacher()
+          && resource.data.status == 'cozuluyor'
+          && resource.data.lockedBy == request.auth.uid
+          && request.resource.data.status == 'bekliyor'
+          && request.resource.data.lockedBy == null
+          && request.resource.data.lockedByName == null
+          && request.resource.data.lockedAt == null
+          && request.resource.data.lockExpiresAt == null
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'status', 'lockedBy', 'lockedByName', 'lockedAt', 'lockExpiresAt', 'updatedAt'
+          ])
+        )
+        ||
+        // C) Yalnızca soruyu kilitlemiş olan öğretmen resmi çözümü yükleyebilir
+        (
+          isTeacher()
+          && resource.data.status == 'cozuluyor'
+          && resource.data.lockedBy == request.auth.uid
+          && request.resource.data.status == 'cozuldu'
+          && request.resource.data.solvedBy == request.auth.uid
+          && isValidImageUrl(request.resource.data.solutionImageUrl)
+          && request.resource.data.solutionImagePath is string
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'status', 'solutionImageUrl', 'solutionImagePath', 'solutionNote',
+            'solvedBy', 'solvedByName', 'solvedAt', 'updatedAt'
+          ])
+        )
+        ||
+        // D) Öğrenci kendi çözülmüş sorusunu puanlayabilir (1-5)
+        (
+          resource.data.studentId == request.auth.uid
+          && resource.data.status == 'cozuldu'
+          && request.resource.data.studentRating is int
+          && request.resource.data.studentRating >= 1
+          && request.resource.data.studentRating <= 5
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'studentRating', 'updatedAt'
+          ])
+        )
+        ||
+        // E) Admin moderasyon yetkisi
+        isAdmin()
+      );
+
+      allow delete: if isAdmin()
+        || (isActiveUser() && resource.data.studentId == request.auth.uid && resource.data.status == 'bekliyor');
+
+      // Öğretmenlerin ve çözmek isteyen öğrencilerin kalemle paylaştığı çözümler
+      match /solutions/{solutionId} {
+        allow read: if isActiveUser();
+
+        allow create: if isActiveUser()
+          && request.resource.data.authorId == request.auth.uid
+          && request.resource.data.authorRole == currentRole()
+          && request.resource.data.isTeacherApproved == false
+          && isValidImageUrl(request.resource.data.imageUrl)
+          && request.resource.data.imagePath is string
+          && request.resource.data.note is string
+          && request.resource.data.note.size() <= 2000;
+
+        allow update: if isTeacher()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'isTeacherApproved', 'approvedBy', 'updatedAt'
+          ]);
+
+        allow delete: if isAdmin() || (isActiveUser() && resource.data.authorId == request.auth.uid);
+      }
+    }
+
+    // =========================================================================
+    // 3. ÖĞRETMEN DERS NOTLARI KOLEKSİYONU (lectureNotes)
+    // =========================================================================
+    match /lectureNotes/{noteId} {
+      allow read: if isActiveUser();
+
+      allow create: if isTeacher()
+        && request.resource.data.authorId == request.auth.uid
+        && validTopic(request.resource.data.topic)
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 3
+        && request.resource.data.title.size() <= 150
+        && request.resource.data.content is string
+        && request.resource.data.content.size() <= 8000
+        && (request.resource.data.imageUrl == null || isValidImageUrl(request.resource.data.imageUrl));
+
+      allow update: if isAdmin()
+        || (isTeacher()
+          && resource.data.authorId == request.auth.uid
+          && request.resource.data.authorId == resource.data.authorId);
+
+      allow delete: if isAdmin()
+        || (isTeacher() && resource.data.authorId == request.auth.uid);
+    }
+
+    // =========================================================================
+    // 4. KİMYA SOHBET KANALLARI VE MESAJLAR (chatChannels)
+    // =========================================================================
+    match /chatChannels/{channelId} {
+      allow read: if isActiveUser();
+      allow write: if isAdmin();
+
+      match /messages/{messageId} {
+        allow read: if isActiveUser();
+
+        allow create: if isActiveUser()
+          && (
+            !exists(/databases/$(database)/documents/chatChannels/$(channelId))
+            || get(/databases/$(database)/documents/chatChannels/$(channelId)).data.isLocked == false
+          )
+          && request.resource.data.senderId == request.auth.uid
+          && request.resource.data.senderRole == currentRole()
+          && request.resource.data.isDeleted == false
+          && request.resource.data.text is string
+          && request.resource.data.text.size() >= 1
+          && request.resource.data.text.size() <= 1500
+          && (request.resource.data.imageUrl == null || isValidImageUrl(request.resource.data.imageUrl))
+          && request.resource.data.keys().hasOnly([
+            'senderId', 'senderName', 'senderRole', 'text', 'imageUrl', 'isDeleted', 'createdAt'
+          ]);
+
+        allow update: if isAdmin();
+        allow delete: if isAdmin() || (isActiveUser() && resource.data.senderId == request.auth.uid);
+      }
+    }
+
+    // =========================================================================
+    // 5. BİLDİRİMLER (notifications)
+    // =========================================================================
+    match /notifications/{notificationId} {
+      allow read: if isActiveUser() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow update: if isActiveUser()
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isRead']);
+      allow create, delete: if false;
+    }
+
+    // =========================================================================
+    // 6. İÇERİK ŞİKAYETLERİ / MODERASYON (reports)
+    // =========================================================================
+    match /reports/{reportId} {
+      allow read: if isAdmin() || (isActiveUser() && resource.data.reporterId == request.auth.uid);
+      allow create: if isActiveUser()
+        && request.resource.data.reporterId == request.auth.uid
+        && request.resource.data.status == 'open'
+        && request.resource.data.targetType in ['question', 'message']
+        && request.resource.data.reason is string
+        && request.resource.data.reason.size() >= 5
+        && request.resource.data.reason.size() <= 500;
+      allow update, delete: if isAdmin();
+    }
+
+    // =========================================================================
+    // 7. SİSTEM İSTATİSTİKLERİ (systemStats)
+    // =========================================================================
+    match /systemStats/{statId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

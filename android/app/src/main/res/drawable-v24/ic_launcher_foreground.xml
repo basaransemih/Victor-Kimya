@@ -1,0 +1,25 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Hexagonal Benzene Frame -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,24 L79,38.5 L79,69.5 L54,84 L29,69.5 L29,38.5 Z"
+        android:strokeColor="#5EEAD4"
+        android:strokeWidth="2.6"
+        android:strokeLineJoin="round" />
+    <!-- Erlenmeyer Flask Outline -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M45,30 L63,30 M48,30 L48,45 L33.5,69.5 C31.8,72.4 33.9,76 37.3,76 L70.7,76 C74.1,76 76.2,72.4 74.5,69.5 L60,45 L60,30"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <!-- Teal V Accent inside Flask -->
+    <path
+        android:fillColor="#14B8A6"
+        android:pathData="M40.5,48 L46.2,48 L54,64.8 L61.8,48 L67.5,48 L56.6,71.5 L51.4,71.5 Z" />
+</vector>
