@@ -1,3 +1,5 @@
+[![Build and Release Android APK](https://github.com/basaransemih/Victor-Kimya/actions/workflows/release-apk.yml/badge.svg)](https://github.com/basaransemih/Victor-Kimya/actions/workflows/release-apk.yml)
+
 # Victor Kimya — Web & Android Kimya Soru Çözüm Platformu
 
 Yalnızca kimya dersine odaklanan, **doğrudan Google ile giriş** destekli, yüksek veri güvenliğine sahip Web + Android (Capacitor APK) platformu.
