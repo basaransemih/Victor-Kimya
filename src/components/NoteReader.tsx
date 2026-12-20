@@ -1,3 +1,6 @@
+import { lazy, Suspense } from 'react';
+import { ChemistryTable } from './ChemistryTable';
+const PdfReader = lazy(() => import('./PdfReader'));
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ChevronLeft, ChevronRight, Expand } from 'lucide-react';
 import { Overlay, swipe } from './common/Overlay';
@@ -53,7 +56,7 @@ export function NoteReader({ feed }: { feed: ReturnType<typeof useNotes> }) {
               e.pointerType !== 'mouse' &&
               e.clientX > 24 &&
               e.clientX < innerWidth - 24 &&
-              !(e.target as Element).closest('button:not(.vk-sheet)')
+              !(e.target as Element).closest('button:not(.vk-sheet),input,table,a')
                 ? { id: e.pointerId, x: e.clientX, y: e.clientY }
                 : null;
           }}
@@ -106,6 +109,12 @@ export function NoteReader({ feed }: { feed: ReturnType<typeof useNotes> }) {
                 </span>
               </button>
             ))}
+          {note.pdf && (
+            <Suspense fallback={<p>PDF hazırlanıyor…</p>}>
+              <PdfReader key={note.id} note={note} />
+            </Suspense>
+          )}
+          {note.table && <ChemistryTable key={note.id} value={note.table} />}
           <p className="mx-auto mt-5 max-w-[70ch] px-4 whitespace-pre-wrap text-[17px] leading-[1.6]">
             {note.content}
           </p>
@@ -121,8 +130,12 @@ export function NoteReader({ feed }: { feed: ReturnType<typeof useNotes> }) {
           ) : loading ? (
             <span role="status">Yükleniyor…</span>
           ) : null}
-          <button className="vk-primary" disabled={!sequence[index + 1]} onClick={() => step(1)}>
-            Sonraki
+          <button
+            className="vk-primary"
+            disabled={!sequence[index + 1] && (!feed.more || feed.loading || feed.error)}
+            onClick={() => (sequence[index + 1] ? step(1) : feed.load())}
+          >
+            {!sequence[index + 1] && feed.more ? 'Daha fazla' : 'Sonraki'}
             <ChevronRight size={20} />
           </button>
         </footer>

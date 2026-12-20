@@ -1,311 +1,401 @@
-import { ZoomImage } from '@/components/common/ImageViewer'
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Flag, Hash, ImagePlus, Send, Trash2, X } from 'lucide-react';
-import { ChatChannel, ChatMessage } from '@/types/chat';
-import { DEFAULT_CHEMISTRY_CHANNELS } from '@/config/constants';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ArrowDown, Flag, Hash, ImagePlus, Lock, Reply, Search, Send, Trash2, X } from 'lucide-react';
+import { ZoomImage } from '@/components/common/ImageViewer';
+import { useChannels } from '@/hooks/useChannels';
 import { useAuth } from '@/contexts/AuthContext';
+import type { ChatChannel, ChatMessage } from '@/types/chat';
 import {
   deleteOwnChannelMessage,
   reportContent,
   sendChannelMessage,
   subscribeChannelMessages,
-  subscribeChatChannels,
 } from '@/services/chatService';
 
-export const ChemistryChannels: React.FC = () => {
-  const { appUser, role } = useAuth();
-  const [remoteChannels, setRemoteChannels] = useState<ChatChannel[]>([]);
-  const [activeChannelId, setActiveChannelId] = useState<string>('tyt-kimya');
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [text, setText] = useState('');
-  const [imageFile, setImageFile] = useState<File | null>(null);
-  const [sending, setSending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
-  const bottomRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const unsub = subscribeChatChannels(setRemoteChannels);
-    return () => unsub();
-  }, []);
-
-  // Varsayılan kanallar her zaman hazır; Firestore'da özelleştirilmiş olanlar varsa birleştirilir
-  const channels: ChatChannel[] = useMemo(() => {
-    const map = new Map<string, ChatChannel>();
-    for (const def of DEFAULT_CHEMISTRY_CHANNELS) {
-      map.set(def.id, {
-        id: def.id,
-        name: def.name,
-        slug: def.slug,
-        description: def.description,
-        topic: def.topic,
-        isLocked: false,
-        createdAt: null,
-      });
-    }
-    for (const ch of remoteChannels) {
-      map.set(ch.id, ch);
-    }
-    return Array.from(map.values());
-  }, [remoteChannels]);
-
-  useEffect(() => {
-    if (!activeChannelId) return;
-    const unsub = subscribeChannelMessages(activeChannelId, (msgs) => {
-      setMessages(msgs);
-      setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 60);
-    });
-    return () => unsub();
-  }, [activeChannelId]);
-
-  const activeChannel = channels.find((c) => c.id === activeChannelId) || channels[0];
-
-  const handleSend = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!appUser || !activeChannel) return;
-    setError(null);
-    setSending(true);
-    try {
-      await sendChannelMessage(activeChannel.id, appUser, text, imageFile);
-      setText('');
-      setImageFile(null);
-      if (fileRef.current) fileRef.current.value = '';
-    } catch (err: unknown) {
-      setError((err as Error)?.message || 'Mesaj gönderilemedi.');
-    } finally {
-      setSending(false);
-    }
-  };
-
-  const handleReport = async (msg: ChatMessage) => {
-    if (!appUser) return;
-    const reason = window.prompt('Şikayet gerekçesini kısaca yazın (en az 5 karakter):');
-    if (!reason || reason.trim().length < 5) return;
-    await reportContent(appUser.uid, 'message', msg.id, reason, activeChannelId);
-    alert('Şikayetiniz moderatörlere iletildi.');
-  };
-
+export function ChemistryChannels() {
+  const { channels, failed, retry } = useChannels();
+  const [selected, select] = useState('tyt-kimya');
+  const visible = channels.filter((c) => !c.archived);
+  const active = visible.find((c) => c.id === selected) || visible[0];
+  if (failed) return <button onClick={retry}>Kanallar yüklenemedi. Tekrar dene</button>;
+  if (!active)
+    return <p className="p-4">{channels.length ? 'Açık kanal yok.' : 'Kanallar yükleniyor…'}</p>;
   return (
-    <div className="flex flex-col md:grid md:grid-cols-12 gap-3 md:gap-4 h-[calc(100dvh-11.5rem)] md:h-[72vh] min-h-[420px]">
-      {/* Mobil: Yatay Kaydırılabilir Kompakt Kanal Seçici */}
-      <div className="md:hidden flex items-center gap-2 overflow-x-auto pb-1 shrink-0">
-        {channels.map((ch) => {
-          const active = ch.id === activeChannel?.id;
-          return (
-            <button
-              key={ch.id}
-              type="button"
-              onClick={() => setActiveChannelId(ch.id)}
-              className={`inline-flex items-center gap-1 px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap transition shrink-0 ${
-                active
-                  ? 'bg-[#0F2942] dark:bg-teal-600 text-white shadow-sm'
-                  : 'bg-white dark:bg-[#111927] border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
-              }`}
-            >
-              <Hash className="h-3.5 w-3.5 opacity-80" />
-              {ch.name.replace(/^#/, '')}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Masaüstü / Tablet: Sol Kanal Listesi */}
-      <aside className="hidden md:block md:col-span-4 lg:col-span-3 bg-white dark:bg-[#111927] border border-slate-200 dark:border-slate-800 rounded-2xl p-3 space-y-1.5 overflow-y-auto shadow-sm">
-        <p className="px-2 py-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-          Kimya Kanalları
-        </p>
-        {channels.map((ch) => (
-          <button
-            key={ch.id}
-            type="button"
-            onClick={() => setActiveChannelId(ch.id)}
-            className={`w-full text-left px-3 py-2.5 rounded-xl transition flex items-start gap-2 ${
-              ch.id === activeChannel?.id
-                ? 'bg-[#0F2942] dark:bg-teal-600 text-white shadow-sm'
-                : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
-            }`}
-          >
-            <Hash className="h-4 w-4 mt-0.5 shrink-0 opacity-80" />
-            <div>
-              <p className="text-xs font-bold">{ch.name.replace(/^#/, '')}</p>
-              <p
-                className={`text-[11px] line-clamp-1 ${
-                  ch.id === activeChannel?.id
-                    ? 'text-slate-200'
-                    : 'text-slate-500 dark:text-slate-400'
-                }`}
-              >
-                {ch.description}
-              </p>
-            </div>
+    <>
+      <aside className="vk-channels">
+        <h1 className="hidden md:block text-xl font-bold p-3">Kimya sohbeti</h1>
+        {visible.map((c) => (
+          <button key={c.id} aria-pressed={active.id === c.id} onClick={() => select(c.id)}>
+            {c.isLocked ? <Lock size={17} /> : <Hash size={17} />}
+            <span className="min-w-0">
+              <strong className="block truncate">{c.name.replace(/^#/, '')}</strong>
+              <span className="hidden md:line-clamp-2 text-sm font-normal mt-1">{c.description}</span>
+            </span>
           </button>
         ))}
       </aside>
+      <Conversation key={active.id} channel={active} />
+    </>
+  );
+}
 
-      {/* Mesaj Akışı */}
-      <section className="flex-1 min-h-0 md:col-span-8 lg:col-span-9 bg-white dark:bg-[#111927] border border-slate-200 dark:border-slate-800 rounded-2xl flex flex-col overflow-hidden shadow-sm">
-        <div className="px-4 py-2.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/70 dark:bg-slate-900/60 shrink-0">
-          <div className="min-w-0">
-            <h3 className="text-sm font-bold text-[#0F2942] dark:text-white truncate">
-              {activeChannel?.name || '#tyt-kimya'}
-            </h3>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-              {activeChannel?.description}
-            </p>
+function Conversation({ channel }: { channel: ChatChannel }) {
+  const { appUser, role } = useAuth();
+  const draft = 'vk-chat-' + appUser?.uid + '-' + channel.id;
+  const [text, setText] = useState(() => sessionStorage.getItem(draft) || '');
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [file, setFile] = useState<File | null>(null);
+  const [reply, setReply] = useState<ChatMessage | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [search, searchFor] = useState<string | null>(null);
+  const [error, setError] = useState('');
+  const [load, setLoad] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [attempt, retry] = useState(0);
+  const [count, setCount] = useState(50);
+  const [unread, setUnread] = useState(false);
+  const [hasMore, setMore] = useState(false);
+  const log = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  const following = useRef(true);
+  const latest = useRef('');
+  const anchor = useRef<{ id: string; top: number } | null>(null);
+  const showLast = () => {
+    const el = log.current;
+    if (el) el.scrollTop = el.scrollHeight;
+    following.current = true;
+    setUnread(false);
+  };
+  useEffect(() => {
+    setLoad('loading');
+    return subscribeChannelMessages(
+      channel.id,
+      (rows) => {
+        if (!following.current && !anchor.current && log.current) {
+          const top = log.current.getBoundingClientRect().top;
+          const visible = Array.from(log.current.querySelectorAll('article')).find(
+            (n) => n.getBoundingClientRect().top >= top,
+          );
+          if (visible)
+            anchor.current = { id: visible.dataset.id!, top: visible.getBoundingClientRect().top };
+        }
+        setMore(rows.length > count);
+        const tail = rows[rows.length - 1]?.id;
+        if (
+          tail &&
+          latest.current &&
+          tail !== latest.current &&
+          !following.current &&
+          rows.some((m) => m.id === latest.current)
+        )
+          setUnread(true);
+        latest.current = tail || '';
+        setMessages(rows.slice(-count));
+        setLoad('ready');
+      },
+      () => setLoad('error'),
+      count + 1,
+    );
+  }, [channel.id, count, attempt]);
+  useLayoutEffect(() => {
+    const el = log.current!;
+    if (anchor.current) {
+      const a = anchor.current;
+      const node = Array.from(el.querySelectorAll<HTMLElement>('article')).find(
+        (n) => n.dataset.id === a.id,
+      );
+      if (node) el.scrollTop += node.getBoundingClientRect().top - a.top;
+      anchor.current = null;
+    } else if (following.current && !search) showLast();
+  }, [messages, search]);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    const resize = () => {
+      if (vv?.scale === 1) {
+        document.documentElement.style.setProperty('--chat-height', vv.height + 'px');
+        document.documentElement.classList.toggle('vk-keyboard', window.innerHeight - vv.height > 120);
+      }
+      if (following.current) showLast();
+    };
+    resize();
+    vv?.addEventListener('resize', resize);
+    return () => {
+      vv?.removeEventListener('resize', resize);
+      document.documentElement.style.removeProperty('--chat-height');
+      document.documentElement.classList.remove('vk-keyboard');
+    };
+  }, []);
+  const filtered = messages.filter(
+    (m) =>
+      !m.isDeleted &&
+      (!search ||
+        (m.senderName + ' ' + m.text).toLocaleLowerCase('tr').includes(search.toLocaleLowerCase('tr'))),
+  );
+  async function send() {
+    if (!appUser || busy || channel.isLocked || (!text.trim() && !file)) return;
+    setBusy(true);
+    setError('');
+    try {
+      following.current = true;
+      await sendChannelMessage(channel.id, appUser, text, file, reply?.id);
+      setText('');
+      setFile(null);
+      setReply(null);
+      searchFor(null);
+      sessionStorage.removeItem(draft);
+    } catch {
+      setError('Gönderilemedi. Taslağını koruduk.');
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function moderate(m: ChatMessage, remove: boolean) {
+    if (!appUser) return;
+    try {
+      if (remove) {
+        if (confirm('Bu mesaj silinsin mi?')) await deleteOwnChannelMessage(channel.id, m.id);
+      } else {
+        const reason = prompt('Şikâyet gerekçesi (en az 5 karakter)')?.trim();
+        if (!reason) return;
+        if (reason.length < 5) {
+          setError('Gerekçe en az 5 karakter olmalı.');
+          return;
+        }
+        await reportContent(appUser.uid, 'message', m.id, reason, channel.id);
+        setError('Şikâyet iletildi.');
+      }
+    } catch {
+      setError('İşlem tamamlanamadı.');
+    }
+  }
+  return (
+    <section className="vk-conversation">
+      <header className="flex items-center gap-2 px-3 py-1">
+        {search === null ? (
+          <div className="min-w-0 flex-1">
+            <h2 className="font-bold truncate">{channel.name}</h2>
+            <p className="vk-meta truncate">{channel.description}</p>
           </div>
-        </div>
-
-        <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-3 bg-[#FAFBFD] dark:bg-[#0D1524]">
-          {messages.length === 0 ? (
-            <div className="h-full flex items-center justify-center text-center p-6">
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Bu kanalda henüz mesaj yok. İlk kimya sorusunu veya ipucunu sen paylaş!
-              </p>
-            </div>
+        ) : (
+          <input
+            className="vk-field"
+            autoFocus
+            placeholder="Yüklü mesajlarda ara"
+            aria-label="Mesaj ara"
+            value={search}
+            onChange={(e) => searchFor(e.target.value)}
+          />
+        )}
+        <button
+          aria-label={search === null ? 'Mesaj ara' : 'Aramayı kapat'}
+          onClick={() => searchFor(search === null ? '' : null)}
+        >
+          {search === null ? <Search size={20} /> : <X />}
+        </button>
+      </header>
+      <div className="flex-1 min-h-0 relative">
+        <div
+          ref={log}
+          role="log"
+          aria-label="Kanal mesajları"
+          className="vk-log"
+          onLoadCapture={() => {
+            if (following.current && !search) showLast();
+          }}
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            following.current = el.scrollHeight - el.scrollTop - el.clientHeight < 55;
+            if (following.current) setUnread(false);
+          }}
+        >
+          {load === 'error' ? (
+            <button onClick={() => retry((n) => n + 1)}>Mesajlar alınamadı. Tekrar dene</button>
+          ) : load === 'loading' ? (
+            <p role="status">Yükleniyor…</p>
           ) : (
-            messages.map((m) => {
-              const isMine = m.senderId === appUser?.uid;
-              return (
-                <div
-                  key={m.id}
-                  className={`flex flex-col ${isMine ? 'items-end' : 'items-start'}`}
-                >
-                  <div
-                    className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-xs space-y-1.5 shadow-sm ${
-                      m.isDeleted
-                        ? 'bg-slate-100 dark:bg-slate-900 text-slate-500 italic'
-                        : isMine
-                        ? 'bg-[#0F2942] dark:bg-teal-700 text-white'
-                        : 'bg-white dark:bg-[#162032] border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2 text-[10px]">
-                      <span
-                        className={`font-bold ${
-                          isMine ? 'text-teal-200' : 'text-[#0F2942] dark:text-teal-400'
-                        }`}
-                      >
-                        {m.senderName}
-                      </span>
-                      <span
-                        className={`px-1.5 py-0.5 rounded uppercase font-semibold ${
-                          isMine
-                            ? 'bg-white/15 text-slate-100'
-                            : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                        }`}
-                      >
-                        {m.senderRole === 'teacher'
-                          ? 'Öğretmen'
-                          : m.senderRole === 'admin'
-                          ? 'Admin'
-                          : 'Öğrenci'}
-                      </span>
-                    </div>
-
-                    {m.imageUrl && !m.isDeleted && (
-                      <ZoomImage
-                        src={m.imageUrl}
-                        alt="Sohbet görseli"
-                        loading="lazy"
-                        decoding="async"
-                        className="max-h-56 rounded-xl object-contain bg-white"
-                      />
-                    )}
-
-                    <p className="whitespace-pre-wrap leading-relaxed">{m.text}</p>
-
-                    {!m.isDeleted && (
-                      <div className="flex items-center justify-end gap-2 pt-1 opacity-75">
-                        {(isMine || role === 'admin') && (
-                          <button
-                            type="button"
-                            onClick={() => deleteOwnChannelMessage(activeChannel.id, m.id)}
-                            className="hover:text-rose-400"
-                            title="Mesajı sil"
-                          >
-                            <Trash2 className="h-3 w-3" />
-                          </button>
-                        )}
-                        {!isMine && (
-                          <button
-                            type="button"
-                            onClick={() => handleReport(m)}
-                            className="hover:text-amber-500"
-                            title="Şikayet Et"
-                          >
-                            <Flag className="h-3 w-3" />
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              );
-            })
+            hasMore && (
+              <button
+                className="vk-accent mx-auto"
+                onClick={() => {
+                  const node = log.current?.querySelector('article');
+                  if (node)
+                    anchor.current = { id: node.dataset.id!, top: node.getBoundingClientRect().top };
+                  following.current = false;
+                  setCount((n) => n + 50);
+                }}
+              >
+                Önceki mesajlar
+              </button>
+            )
           )}
-          <div ref={bottomRef} />
+          {load === 'ready' && !filtered.length && (
+            <p className="vk-meta text-center py-6">
+              {search ? 'Eşleşen mesaj yok.' : 'İlk soruyu sen paylaş.'}
+            </p>
+          )}
+          {filtered.map((m) => {
+            const mine = m.senderId === appUser?.uid;
+            const original = m.replyTo && messages.find((row) => row.id === m.replyTo && !row.isDeleted);
+            return (
+              <article key={m.id} data-id={m.id} className={'vk-bubble ' + (mine ? 'vk-mine' : '')}>
+                <div className="flex items-baseline flex-wrap gap-2 text-xs mb-1">
+                  <strong>{mine ? 'Sen' : m.senderName}</strong>
+                  {m.senderRole !== 'student' && (
+                    <span>{m.senderRole === 'admin' ? 'Yönetici' : 'Öğretmen'}</span>
+                  )}
+                  <time className="ml-auto">
+                    {m.createdAt
+                      ?.toDate()
+                      .toLocaleString('tr-TR', {
+                        day: 'numeric',
+                        month: 'short',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      }) || 'Gönderiliyor…'}
+                  </time>
+                </div>
+                {m.replyTo && (
+                  <blockquote className="border-l-2 pl-2 text-sm line-clamp-2 mb-2">
+                    {original ? original.senderName + ' · ' + original.text : 'Önceki mesaj'}
+                  </blockquote>
+                )}
+                {m.imageUrl && (
+                  <ZoomImage
+                    src={m.imageUrl}
+                    alt="Sohbet görseli"
+                    loading="lazy"
+                    className="max-h-56 rounded-lg object-contain bg-white"
+                  />
+                )}
+                {(!m.imageUrl || m.text !== '[Görsel]') && (
+                  <p className="whitespace-pre-wrap">{m.text}</p>
+                )}
+                <div className="flex justify-end -mb-2">
+                  {!channel.isLocked && (
+                    <button
+                      aria-label="Yanıtla"
+                      onClick={() => {
+                        setReply(m);
+                        input.current?.focus();
+                      }}
+                    >
+                      <Reply size={17} />
+                    </button>
+                  )}
+                  {(mine || role === 'admin') && (
+                    <button aria-label="Mesajı sil" onClick={() => moderate(m, true)}>
+                      <Trash2 size={16} />
+                    </button>
+                  )}
+                  {!mine && (
+                    <button aria-label="Şikâyet et" onClick={() => moderate(m, false)}>
+                      <Flag size={16} />
+                    </button>
+                  )}
+                </div>
+              </article>
+            );
+          })}
         </div>
-
-        {error && (
-          <div className="mx-3 mb-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 px-3 py-2 text-xs text-rose-700 dark:text-rose-300">
-            {error}
-          </div>
+        {unread && (
+          <button
+            className="absolute bottom-2 left-1/2 -translate-x-1/2 vk-primary"
+            onClick={() => {
+              searchFor(null);
+              showLast();
+            }}
+          >
+            <ArrowDown size={16} />
+            Yeni mesaj
+          </button>
         )}
-
-        {imageFile && (
-          <div className="mx-3 mb-2 flex items-center justify-between bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-700 dark:text-slate-200">
-            <span className="truncate">{imageFile.name}</span>
-            <button type="button" onClick={() => setImageFile(null)}>
-              <X className="h-4 w-4 text-slate-500 hover:text-rose-600" />
-            </button>
-          </div>
-        )}
-
+      </div>
+      {error && (
+        <div role="status" className="vk-strip">
+          {error}
+          <button onClick={() => setError('')} aria-label="Bildirimi kapat">
+            <X />
+          </button>
+        </div>
+      )}
+      {reply && (
+        <div className="vk-strip">
+          <span className="truncate">
+            {reply.senderName} · {reply.text}
+          </span>
+          <button aria-label="Yanıtı kaldır" onClick={() => setReply(null)}>
+            <X />
+          </button>
+        </div>
+      )}
+      {file && (
+        <div className="vk-strip">
+          <span className="truncate">{file.name}</span>
+          <button aria-label="Görseli kaldır" onClick={() => setFile(null)}>
+            <X />
+          </button>
+        </div>
+      )}
+      {channel.isLocked ? (
+        <p className="p-4 text-center">Bu kanal yalnızca okunabilir.</p>
+      ) : (
         <form
-          onSubmit={handleSend}
-          className="p-2.5 sm:p-3 border-t border-slate-200 dark:border-slate-800 flex items-center gap-2 bg-white dark:bg-[#111927] shrink-0"
+          onPointerDown={(e) => {
+            if ((e.target as Element).closest('button')) e.preventDefault();
+          }}
+          className="flex gap-1.5 items-center p-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void send();
+          }}
         >
           <input
-            ref={fileRef}
+            ref={picker}
             type="file"
+            hidden
             accept="image/jpeg,image/png,image/webp"
-            className="hidden"
-            onChange={(e) => setImageFile(e.target.files?.[0] || null)}
+            onChange={(e) => {
+              setFile(e.target.files?.[0] || null);
+              e.target.value = '';
+            }}
           />
           <button
             type="button"
-            onClick={() => fileRef.current?.click()}
-            disabled={!activeChannel || activeChannel.isLocked}
-            className="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200"
-            title="Görsel ekle"
+            aria-label="Görsel ekle"
+            disabled={busy}
+            onClick={() => picker.current?.click()}
           >
-            <ImagePlus className="h-4 w-4" />
+            <ImagePlus />
           </button>
-
-          <input
-            type="text"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
+          <textarea
+            ref={input}
+            rows={1}
             maxLength={1500}
-            disabled={!activeChannel || activeChannel.isLocked || sending}
-            placeholder={
-              activeChannel?.isLocked
-                ? 'Bu kanal yönetici tarafından kilitlenmiştir.'
-                : 'Kimya ile ilgili mesajını yaz...'
-            }
-            className="flex-1 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3.5 py-2.5 text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#0F2942] dark:focus:border-teal-500"
+            className="vk-field resize-none"
+            placeholder="Mesaj yaz…"
+            aria-label="Mesaj yaz"
+            disabled={busy}
+            value={text}
+            onChange={(e) => {
+              setText(e.target.value);
+              sessionStorage.setItem(draft, e.target.value);
+            }}
+            onKeyDown={(e) => {
+              if (
+                e.key === 'Enter' &&
+                !e.shiftKey &&
+                !e.nativeEvent.isComposing &&
+                matchMedia('(pointer:fine)').matches
+              ) {
+                e.preventDefault();
+                void send();
+              }
+            }}
           />
-
-          <button
-            type="submit"
-            disabled={sending || !activeChannel || activeChannel.isLocked}
-            className="px-3.5 sm:px-4 py-2.5 rounded-xl bg-[#0F2942] dark:bg-teal-600 hover:bg-[#173a5e] dark:hover:bg-teal-500 disabled:opacity-50 text-white font-bold text-xs flex items-center gap-1.5"
-          >
-            <Send className="h-4 w-4" />
-            <span className="hidden sm:inline">Gönder</span>
+          <button aria-label="Gönder" className="vk-primary" disabled={busy || (!text.trim() && !file)}>
+            <Send size={20} />
           </button>
         </form>
-      </section>
-    </div>
+      )}
+    </section>
   );
-};
+}

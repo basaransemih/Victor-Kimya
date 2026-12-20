@@ -14,8 +14,17 @@ export default defineConfig({
     sourcemap: false,
     rollupOptions: {
       output: {
+        assetFileNames: (asset) =>
+          asset.name?.endsWith('.mjs') ? 'assets/[name]-[hash].js' : 'assets/[name]-[hash][extname]',
         manualChunks: {
-          firebase: ['firebase/app', 'firebase/auth', 'firebase/firestore', 'firebase/storage', 'firebase/functions', 'firebase/app-check'],
+          firebase: [
+            'firebase/app',
+            'firebase/auth',
+            'firebase/firestore',
+            'firebase/storage',
+            'firebase/functions',
+            'firebase/app-check',
+          ],
           vendor: ['react', 'react-dom', 'react-router-dom'],
         },
       },

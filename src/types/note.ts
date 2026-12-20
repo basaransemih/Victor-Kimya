@@ -9,6 +9,8 @@ export interface LectureNote {
   topic: ChemistryTopic;
   gradeLevel: string;
   content: string;
+  pdf?: { name: string; size: number; count: number; pages: number };
+  table?: string;
   imageUrl: string | null;
   imagePath: string | null;
   createdAt: Timestamp | null;

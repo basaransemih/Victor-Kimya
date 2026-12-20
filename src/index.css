@@ -193,3 +193,203 @@
     scroll-behavior: auto !important;
   }
 }
+
+.vk-chat,
+.vk-admin {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.vk-chat {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  height: calc(
+    var(--chat-height, 100dvh) - 4rem - 62px - env(safe-area-inset-top) - env(safe-area-inset-bottom)
+  );
+  padding: 0 8px 6px;
+  gap: 6px;
+}
+.vk-chat button,
+.vk-admin button,
+.vk-admin select {
+  min-width: 48px;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-weight: 650;
+  font-size: 14px;
+}
+.vk-chat button:disabled,
+.vk-admin button:disabled,
+.vk-notes button:disabled {
+  opacity: 0.45;
+}
+.vk-channels {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  align-items: center;
+}
+.vk-channels button {
+  padding: 0 12px;
+  border-radius: 14px;
+  flex: none;
+  max-width: 250px;
+}
+.vk-channels button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--paper);
+}
+.vk-conversation,
+.vk-channels {
+  min-width: 0;
+  min-height: 0;
+}
+.vk-conversation {
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+  background: var(--paper);
+  border: 1px solid #64748b33;
+  overflow: hidden;
+}
+.vk-log {
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px;
+  background: rgb(100 116 139 / 0.08);
+  overflow-anchor: none;
+}
+.vk-bubble {
+  background: var(--paper);
+  font-size: 16px;
+  width: fit-content;
+  max-width: min(92%, 680px);
+  padding: 12px 14px 6px;
+  margin-bottom: 12px;
+  border-radius: 16px 16px 16px 4px;
+  box-shadow: 0 1px 3px #0f294210;
+}
+.vk-mine {
+  margin-left: auto;
+  background: #0f766e;
+  color: white;
+  border-radius: 16px 16px 4px 16px;
+}
+.vk-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 12px;
+  font-size: 14px;
+}
+.vk-field {
+  display: block;
+  min-width: 0;
+  width: 100%;
+  border: 1px solid #64748b70;
+  background: var(--paper);
+  color: var(--ink);
+  padding: 10px 12px;
+  border-radius: 12px;
+  min-height: 48px;
+  font-size: 16px;
+}
+.vk-chat textarea {
+  field-sizing: content;
+  max-height: min(120px, 20dvh);
+}
+.vk-grid {
+  background: var(--paper);
+  text-align: left;
+  font-size: 15px;
+  width: 100%;
+  border-collapse: collapse;
+}
+.vk-grid td,
+.vk-grid th {
+  padding: 10px;
+  border: 1px solid #64748b44;
+  min-width: 88px;
+  max-width: 42ch;
+  overflow-wrap: anywhere;
+}
+.vk-grid th {
+  background: #0f2942;
+  color: white;
+}
+.vk-grid tr:nth-child(even) {
+  background: #0d948810;
+}
+.vk-grid input.vk-field {
+  min-width: 130px;
+}
+.vk-admin .vk-notes {
+  padding: 0;
+}
+.vk-admin .vk-card .vk-open {
+  display: flex;
+  text-align: left;
+  gap: 12px;
+}
+@media (min-width: 768px) {
+  .vk-chat {
+    grid-template-columns: 244px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    padding: 12px;
+    gap: 12px;
+  }
+  .vk-channels {
+    flex-direction: column;
+    overflow-y: auto;
+    align-items: stretch;
+  }
+  .vk-channels button {
+    text-align: left;
+    min-height: 80px;
+    justify-content: start;
+  }
+}
+@media (min-width: 1024px) {
+  .vk-chat {
+    height: calc(var(--chat-height, 100dvh) - 4rem - env(safe-area-inset-top));
+  }
+}
+@media (max-height: 500px) {
+  .vk-chat .vk-conversation header .vk-meta {
+    display: none;
+  }
+}
+@media (max-width: 767px) {
+  html.vk-keyboard body:has(.vk-chat) .vk-bottom {
+    display: none;
+  }
+  html.vk-keyboard body:has(.vk-chat) .vk-chat {
+    position: fixed;
+    inset: 0;
+    z-index: 41;
+    height: var(--chat-height, 100dvh);
+    background: var(--paper);
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  html.vk-keyboard .vk-chat .vk-channels {
+    display: none;
+  }
+}
+
+.vk-layout:has(.vk-chat) {
+  padding-bottom: 0;
+}
+.vk-admin .vk-card .vk-open {
+  height: auto;
+}
+.vk-dialog .vk-grid {
+  touch-action: pan-x pan-y;
+}

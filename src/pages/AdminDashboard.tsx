@@ -1,3 +1,5 @@
+import { ChannelAdmin, QuestionAdmin } from '@/components/admin/ContentAdmin';
+import { LectureNotesPage } from './LectureNotesPage';
 import React, { useEffect, useState } from 'react';
 import { AnalyticsPanel } from '@/components/admin/AnalyticsPanel';
 import { UserManagement } from '@/components/admin/UserManagement';
@@ -12,6 +14,7 @@ import {
 import { AppUser } from '@/types/user';
 
 export const AdminDashboard: React.FC = () => {
+  const [tab, select] = useState('Özet');
   const [users, setUsers] = useState<AppUser[]>([]);
   const [stats, setStats] = useState<GlobalSystemStats | null>(null);
   const [reports, setReports] = useState<ContentReport[]>([]);
@@ -28,19 +31,40 @@ export const AdminDashboard: React.FC = () => {
   }, []);
 
   return (
-    <main className="max-w-7xl mx-auto px-4 py-6 space-y-6">
-      <div>
-        <h1 className="text-xl font-extrabold text-[#0F2942] dark:text-white">
-          Victor Kimya — Admin Yönetim Merkezi
-        </h1>
-        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-          RBAC rol yetkilendirme, ban yönetimi, içerik moderasyonu ve öğretmen istatistikleri.
-        </p>
-      </div>
-
-      <AnalyticsPanel stats={stats} users={users} />
-      <UserManagement users={users} />
-      <ModerationPanel reports={reports} />
+    <main className="vk-admin max-w-7xl mx-auto px-4 py-5 space-y-4">
+      <h1 className="text-2xl font-extrabold">Yönetim merkezi</h1>
+      <nav className="flex flex-wrap gap-1" aria-label="Yönetim bölümleri">
+        {[
+          'Özet',
+          'Kullanıcılar',
+          'Sorular',
+          'Ders notları',
+          'Kimya tabloları',
+          'Kanallar',
+          'Mesajlar',
+          'Şikâyetler',
+        ].map((t) => (
+          <button
+            key={t}
+            onClick={() => select(t)}
+            aria-pressed={t === tab}
+            className={t === tab ? 'vk-primary' : 'vk-accent px-3'}
+          >
+            {t}
+            {t === 'Şikâyetler' && reports.length ? ' (' + reports.length + ')' : ''}
+          </button>
+        ))}
+      </nav>
+      {tab === 'Özet' && <AnalyticsPanel stats={stats} users={users} />}
+      {tab === 'Kullanıcılar' && <UserManagement users={users} />}
+      {tab === 'Şikâyetler' && <ModerationPanel reports={reports} />}
+      {tab === 'Sorular' && <QuestionAdmin />}
+      {(tab === 'Kanallar' || tab === 'Mesajlar') && (
+        <ChannelAdmin key={tab} messages={tab === 'Mesajlar'} />
+      )}
+      {(tab === 'Kimya tabloları' || tab === 'Ders notları') && (
+        <LectureNotesPage key={tab} mode={tab === 'Ders notları' ? 'notes' : 'tables'} />
+      )}
     </main>
   );
 };

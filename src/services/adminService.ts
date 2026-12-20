@@ -54,12 +54,11 @@ export function subscribeSystemStats(callback: (stats: GlobalSystemStats | null)
 export function subscribeOpenReports(callback: (reports: ContentReport[]) => void) {
   const q = query(
     collection(db, 'reports'),
-    where('status', '==', 'open'),
-    orderBy('createdAt', 'desc')
+    where('status', '==', 'open')
   );
   return onSnapshot(q, (snap) => {
     callback(
-      snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ContentReport, 'id'>) }))
+      snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ContentReport, 'id'>) })).sort((a,b)=>(b.createdAt?.toMillis()||0)-(a.createdAt?.toMillis()||0))
     );
   });
 }

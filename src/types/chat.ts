@@ -7,12 +7,14 @@ export interface ChatChannel {
   slug: string;
   description: string;
   topic: string;
+  archived?: boolean;
   isLocked: boolean;
   createdAt: Timestamp | null;
 }
 
 export interface ChatMessage {
   id: string;
+  replyTo?: string;
   senderId: string;
   senderName: string;
   senderRole: UserRole;

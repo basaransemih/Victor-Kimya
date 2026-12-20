@@ -238,25 +238,59 @@ service cloud.firestore {
     // 3. ÖĞRETMEN DERS NOTLARI KOLEKSİYONU (lectureNotes)
     // =========================================================================
     match /lectureNotes/{noteId} {
+      function validPdf(pdf) {
+        return pdf is map && pdf.keys().hasOnly(['name', 'size', 'count', 'pages'])
+          && pdf.name is string && pdf.name.size() <= 180
+          && pdf.size is int && pdf.size > 0 && pdf.size <= 5242880
+          && pdf.pages is int && pdf.pages > 0
+          && pdf.count is int && pdf.count >= 1 && pdf.count <= 7
+          && (pdf.count - 1) * 786432 < pdf.size && pdf.size <= pdf.count * 786432;
+      }
+      function validNote(n) {
+        return validTopic(n.topic)
+          && n.title is string && n.title.size() >= 3 && n.title.size() <= 150
+          && n.content is string && n.content.size() <= 8000
+          && (n.imageUrl == null || isValidImageUrl(n.imageUrl))
+          && (!('pdf' in n) || (n.imageUrl == null && validPdf(n.pdf)))
+          && (!('table' in n) || (isAdmin() && n.table is string
+            && n.table.size() > 0 && n.table.size() <= 30000));
+      }
+      function mayManage(n) {
+        return isAdmin() || (isTeacher() && n.authorId == request.auth.uid);
+      }
       allow read: if isActiveUser();
+      allow create: if isTeacher() && request.resource.data.authorId == request.auth.uid
+        && validNote(request.resource.data);
+      allow update: if mayManage(resource.data) && validNote(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['title','content','table','updatedAt']);
+      function removed(index, count) {
+        return index >= count || !existsAfter(/databases/$(database)/documents/lectureNotes/$(noteId)/pdfParts/$(string(index)));
+      }
+      function allRemoved(count) {
+        return removed(0,count) && removed(1,count) && removed(2,count) && removed(3,count)
+          && removed(4,count) && removed(5,count) && removed(6,count);
+      }
+      allow delete: if mayManage(resource.data)
+        && (!('pdf' in resource.data) || allRemoved(resource.data.pdf.count));
 
-      allow create: if isTeacher()
-        && request.resource.data.authorId == request.auth.uid
-        && validTopic(request.resource.data.topic)
-        && request.resource.data.title is string
-        && request.resource.data.title.size() >= 3
-        && request.resource.data.title.size() <= 150
-        && request.resource.data.content is string
-        && request.resource.data.content.size() <= 8000
-        && (request.resource.data.imageUrl == null || isValidImageUrl(request.resource.data.imageUrl));
-
-      allow update: if isAdmin()
-        || (isTeacher()
-          && resource.data.authorId == request.auth.uid
-          && request.resource.data.authorId == resource.data.authorId);
-
-      allow delete: if isAdmin()
-        || (isTeacher() && resource.data.authorId == request.auth.uid);
+      match /pdfParts/{partId} {
+        function parentPath() {
+          return /databases/$(database)/documents/lectureNotes/$(noteId);
+        }
+        function validPart(n) {
+          let index = int(partId);
+          return n.authorId == request.auth.uid && index < n.pdf.count
+            && request.resource.data.keys().hasOnly(['data'])
+            && request.resource.data.data is bytes
+            && request.resource.data.data.size() == (index == n.pdf.count - 1
+              ? n.pdf.size - index * 786432 : 786432);
+        }
+        allow get: if isActiveUser() && exists(parentPath());
+        allow create: if isTeacher() && partId.matches('[0-6]') && !exists(parentPath())
+          && validPart(getAfter(parentPath()).data);
+        allow delete: if mayManage(get(parentPath()).data) && !existsAfter(parentPath());
+      }
     }
 
     // =========================================================================
@@ -264,7 +298,12 @@ service cloud.firestore {
     // =========================================================================
     match /chatChannels/{channelId} {
       allow read: if isActiveUser();
-      allow write: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 48
+        && request.resource.data.description is string && request.resource.data.description.size() <= 200
+        && request.resource.data.isLocked is bool
+        && (!request.resource.data.get('archived', false) || request.resource.data.isLocked);
 
       match /messages/{messageId} {
         allow read: if isActiveUser();
@@ -274,6 +313,11 @@ service cloud.firestore {
             !exists(/databases/$(database)/documents/chatChannels/$(channelId))
             || get(/databases/$(database)/documents/chatChannels/$(channelId)).data.isLocked == false
           )
+          && (!('replyTo' in request.resource.data) || (
+            request.resource.data.replyTo is string
+            && request.resource.data.replyTo.matches('[A-Za-z0-9_-]{1,128}')
+            && exists(/databases/$(database)/documents/chatChannels/$(channelId)/messages/$(request.resource.data.replyTo))
+          ))
           && request.resource.data.senderId == request.auth.uid
           && request.resource.data.senderRole == currentRole()
           && request.resource.data.isDeleted == false
@@ -282,7 +326,7 @@ service cloud.firestore {
           && request.resource.data.text.size() <= 1500
           && (request.resource.data.imageUrl == null || isValidImageUrl(request.resource.data.imageUrl))
           && request.resource.data.keys().hasOnly([
-            'senderId', 'senderName', 'senderRole', 'text', 'imageUrl', 'isDeleted', 'createdAt'
+            'replyTo', 'senderId', 'senderName', 'senderRole', 'text', 'imageUrl', 'isDeleted', 'createdAt'
           ]);
 
         allow update: if isAdmin();

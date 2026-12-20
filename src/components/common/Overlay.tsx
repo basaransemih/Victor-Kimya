@@ -37,7 +37,7 @@ export function Overlay({ children, label, onClose, onStep, className }: Props) 
       }
     };
     const key = (e: KeyboardEvent) => {
-      if (!top()) return;
+      if (!top() || (e.target instanceof HTMLElement && e.target.matches('input, textarea, select'))) return;
       if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
         e.preventDefault();
         handlers.current.onStep?.(e.key === 'ArrowRight' ? 1 : -1);

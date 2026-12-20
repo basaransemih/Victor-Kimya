@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { subscribeLectureNotes, type NotePage } from '@/services/noteService';
 import type { LectureNote } from '@/types/note';
 
-export function useNotes(topic: string) {
+export function useNotes(topic: string, kind = 'all') {
   const [pages, setPages] = useState<(NotePage & { after?: string })[]>([]);
   const [count, request] = useState(1);
   const [retryKey, retry] = useState(0);
@@ -13,7 +13,9 @@ export function useNotes(topic: string) {
   const last = pages[pages.length - 1];
   const unique = new Map<string, LectureNote>();
   pages.forEach((page) => page.notes.forEach((note) => unique.set(note.id, note)));
-  const notes = Array.from(unique.values());
+  const notes = Array.from(unique.values()).filter((n) =>
+    kind === 'table' ? !!n.table : kind === 'pdf' ? !!n.pdf : kind === 'notes' ? !n.table : true,
+  );
   const loading = pages.length < count && !error;
   const more = !!last?.cursor;
   const offline = !online || !!last?.cached;
@@ -75,7 +77,7 @@ export function useNotes(topic: string) {
   const index = sequence.findIndex((n) => n.id === active);
   useEffect(() => {
     if (!active || loading || error) return;
-    const ids = new Set(pages.flatMap((p) => p.notes.map((n) => n.id)));
+    const ids = new Set(notes.map((n) => n.id));
     if (pages.some((_, i) => i > 0 && pages[i - 1].cursor?.id !== pages[i].after)) return;
     const before = sequence.map((n) => n.id);
     const first = before.findIndex((id) => ids.has(id));
@@ -87,9 +89,19 @@ export function useNotes(topic: string) {
     if (updated.length !== sequence.length || updated.some((n, i) => sequence[i] !== n))
       setSequence(updated);
     if (!ids.has(active)) select(next[index] || next[next.length - 1] || null);
-    else if (more && !offline && next.indexOf(active) >= next.length - 2) request(pages.length + 1);
+    else if (
+      more &&
+      !offline &&
+      pages[pages.length - 1].notes.some((n) => ids.has(n.id)) &&
+      next.indexOf(active) >= next.length - 2
+    )
+      request(pages.length + 1);
   }, [active, pages, loading, error, offline, index, more]);
 
+  useEffect(() => {
+    if (kind !== 'all' && !notes.length && more && !loading && !error && !offline && pages.length === 1)
+      request(2);
+  }, [kind, notes.length, more, loading, error, offline, pages.length]);
   function open(id: string) {
     setSequence(notes);
     select(id);

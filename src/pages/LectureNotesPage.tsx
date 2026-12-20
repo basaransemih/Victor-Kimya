@@ -1,13 +1,20 @@
+import type { LectureNote } from '@/types/note';
+import { TableEditor, checkTable } from '@/components/ChemistryTable';
 import React, { useRef, useState } from 'react';
 import { ChevronRight, FileText, ImagePlus, Plus, Trash2, X } from 'lucide-react';
 import { CHEMISTRY_TOPICS, GRADE_LEVELS } from '@/config/constants';
 import { useAuth } from '@/contexts/AuthContext';
-import { createLectureNote, deleteLectureNote } from '@/services/noteService';
+import { createLectureNote, deleteLectureNote, editNote } from '@/services/noteService';
 import { NoteReader } from '@/components/NoteReader';
 import { useNotes } from '@/hooks/useNotes';
 import { ChemistryTopic } from '@/types/question';
 
-export const LectureNotesPage: React.FC = () => {
+export function LectureNotesPage({ mode = 'all' }: { mode?: 'all' | 'tables' | 'notes' }) {
+  const tables = mode === 'tables';
+  const [table, setTable] = useState('');
+  const [editing, edit] = useState<LectureNote | null>(null);
+  const [filter, filterBy] = useState('all');
+
   const { appUser, role } = useAuth();
   const isTeacherOrAdmin = role === 'teacher' || role === 'admin';
 
@@ -32,23 +39,38 @@ export const LectureNotesPage: React.FC = () => {
       setError('Lütfen en az 3 karakterlik bir ders notu başlığı yazın.');
       return;
     }
-    if (content.trim().length < 10 && !imageFile) {
-      setError('Lütfen yazılı ders notu içeriği ekleyin veya not görseli yükleyin.');
+    if (
+      !tables &&
+      !editing?.table &&
+      !editing?.pdf &&
+      !editing?.imageUrl &&
+      content.trim().length < 10 &&
+      !imageFile
+    ) {
+      setError('Lütfen yazılı ders notu içeriği ekleyin veya görsel ya da PDF yükleyin.');
       return;
     }
 
     setSubmitting(true);
     try {
-      await createLectureNote({
-        authorId: appUser.uid,
-        authorName: appUser.displayName,
-        title,
-        topic,
-        gradeLevel,
-        content,
-        imageFile,
-      });
+      if (tables || editing?.table) checkTable(table);
+      if (editing) await editNote(editing, title, content, table);
+      else
+        await createLectureNote({
+          table,
+          authorId: appUser.uid,
+          authorName: appUser.displayName,
+          title,
+          topic,
+          gradeLevel,
+          content,
+          imageFile,
+        });
 
+      setTable('');
+      edit(null);
+      setTopicFilter(topic);
+      filterBy('all');
       setTitle('');
       setContent('');
       setImageFile(null);
@@ -61,7 +83,7 @@ export const LectureNotesPage: React.FC = () => {
     }
   };
 
-  const handleDelete = async (noteId: string) => {
+  const handleDelete = async (noteId: LectureNote) => {
     if (!window.confirm('Bu ders notunu silmek istediğinize emin misiniz?')) return;
     try {
       await deleteLectureNote(noteId);
@@ -72,13 +94,30 @@ export const LectureNotesPage: React.FC = () => {
 
   return (
     <>
-      <main className="vk-notes max-w-7xl mx-auto px-4 py-6 space-y-5">
+      <section
+        role={mode === 'all' ? 'main' : undefined}
+        className="vk-notes max-w-7xl mx-auto px-4 py-6 space-y-5"
+      >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="text-2xl font-extrabold tracking-tight">Ders Notları</h1>
+          <h1 className="text-2xl font-extrabold tracking-tight">
+            {tables ? 'Kimya tabloları' : 'Ders Notları'}
+          </h1>
           {isTeacherOrAdmin && (
-            <button className="vk-primary" onClick={() => setShowCreateForm(!showCreateForm)}>
+            <button
+              className="vk-primary"
+              disabled={submitting}
+              onClick={() => {
+                setShowCreateForm(!showCreateForm);
+                edit(null);
+                setTable('');
+                setTitle('');
+                setContent('');
+                setImageFile(null);
+                setError(null);
+              }}
+            >
               <Plus size={18} />
-              {showCreateForm ? 'Formu kapat' : 'Not paylaş'}
+              {showCreateForm ? 'Formu kapat' : tables ? 'Tablo ekle' : 'Not paylaş'}
             </button>
           )}
         </div>
@@ -101,6 +140,20 @@ export const LectureNotesPage: React.FC = () => {
             </button>
           )}
         </div>
+        {mode === 'all' && (
+          <div className="flex flex-wrap gap-2">
+            {['all', 'pdf', 'table'].map((f) => (
+              <button
+                key={f}
+                onClick={() => filterBy(f)}
+                aria-pressed={f === filter}
+                className={f === filter ? 'vk-primary' : 'px-3 vk-accent'}
+              >
+                {f === 'all' ? 'Tümü' : f === 'pdf' ? 'PDF' : 'Tablolar'}
+              </button>
+            ))}
+          </div>
+        )}
         {error && !showCreateForm && <p role="alert">{error}</p>}
         {isTeacherOrAdmin && showCreateForm && (
           <form
@@ -108,7 +161,7 @@ export const LectureNotesPage: React.FC = () => {
             className="bg-white dark:bg-[#111927] border border-teal-200 dark:border-teal-800 rounded-2xl p-5 sm:p-6 space-y-4 shadow-sm"
           >
             <h2 className="text-sm font-bold text-[#0F2942] dark:text-white">
-              Yeni Kimya Ders Notu Ekle
+              {editing ? 'İçeriği düzenle' : tables ? 'Öğrencilerle tablo paylaş' : 'Yeni ders notu'}
             </h2>
 
             {error && (
@@ -117,62 +170,78 @@ export const LectureNotesPage: React.FC = () => {
               </div>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Kimya Alt Dalı
-                </label>
-                <select
-                  value={topic}
-                  onChange={(e) => setTopic(e.target.value as ChemistryTopic)}
-                  className="w-full rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs text-slate-800 dark:text-slate-100"
-                >
-                  {CHEMISTRY_TOPICS.map((t) => (
-                    <option key={t} value={t}>
-                      {t}
-                    </option>
-                  ))}
-                </select>
+            {!editing && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Kimya Alt Dalı
+                  </label>
+                  <select
+                    value={topic}
+                    onChange={(e) => setTopic(e.target.value as ChemistryTopic)}
+                    className="w-full rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs text-slate-800 dark:text-slate-100"
+                  >
+                    {CHEMISTRY_TOPICS.map((t) => (
+                      <option key={t} value={t}>
+                        {t}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Sınıf / Seviye
+                  </label>
+                  <select
+                    value={gradeLevel}
+                    onChange={(e) => setGradeLevel(e.target.value)}
+                    className="w-full rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs text-slate-800 dark:text-slate-100"
+                  >
+                    {GRADE_LEVELS.map((g) => (
+                      <option key={g} value={g}>
+                        {g}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                {!tables && (
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      Görsel veya PDF (en fazla 5 MB)
+                    </label>
+                    <input
+                      ref={fileRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,application/pdf,.pdf"
+                      onChange={(e) => setImageFile(e.target.files?.[0] || null)}
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => fileRef.current?.click()}
+                      className="w-full flex items-center justify-center gap-1.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-[#0F2942] dark:hover:border-teal-500 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 truncate"
+                    >
+                      <ImagePlus className="h-4 w-4 text-teal-600 dark:text-teal-400 shrink-0" />
+                      <span className="truncate">
+                        {imageFile ? imageFile.name : 'Görsel veya PDF seç'}
+                      </span>
+                    </button>
+                    {imageFile && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setImageFile(null);
+                          if (fileRef.current) fileRef.current.value = '';
+                        }}
+                      >
+                        Dosyayı kaldır
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Sınıf / Seviye
-                </label>
-                <select
-                  value={gradeLevel}
-                  onChange={(e) => setGradeLevel(e.target.value)}
-                  className="w-full rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs text-slate-800 dark:text-slate-100"
-                >
-                  {GRADE_LEVELS.map((g) => (
-                    <option key={g} value={g}>
-                      {g}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Not Görseli (Opsiyonel)
-                </label>
-                <input
-                  ref={fileRef}
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  onChange={(e) => setImageFile(e.target.files?.[0] || null)}
-                  className="hidden"
-                />
-                <button
-                  type="button"
-                  onClick={() => fileRef.current?.click()}
-                  className="w-full flex items-center justify-center gap-1.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-[#0F2942] dark:hover:border-teal-500 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 truncate"
-                >
-                  <ImagePlus className="h-4 w-4 text-teal-600 dark:text-teal-400 shrink-0" />
-                  <span className="truncate">
-                    {imageFile ? imageFile.name : 'JPEG / PNG / WEBP Seç'}
-                  </span>
-                </button>
-              </div>
-            </div>
+            )}
+            {(tables || editing?.table) && <TableEditor value={table} change={setTable} />}
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
@@ -208,28 +277,60 @@ export const LectureNotesPage: React.FC = () => {
                 disabled={submitting}
                 className="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white text-xs font-bold shadow-sm"
               >
-                {submitting ? 'Yayınlanıyor...' : 'Ders Notunu Öğrencilerle Paylaş'}
+                {submitting
+                  ? 'Yayınlanıyor...'
+                  : editing
+                    ? 'Kaydet'
+                    : tables
+                      ? 'Tabloyu paylaş'
+                      : 'Ders Notunu Öğrencilerle Paylaş'}
               </button>
             </div>
           </form>
         )}
 
-        <NoteList key={topicFilter} topic={topicFilter} onDelete={handleDelete} />
-      </main>
+        <NoteList
+          kind={tables ? 'table' : mode === 'notes' ? 'notes' : filter}
+          onEdit={(n) => {
+            edit(n);
+            setTitle(n.title);
+            setContent(n.content);
+            setTable(n.table || '');
+            setTopic(n.topic);
+            setImageFile(null);
+            setShowCreateForm(true);
+            setError(null);
+            window.scrollTo(0, 0);
+          }}
+          key={topicFilter}
+          topic={topicFilter}
+          onDelete={handleDelete}
+        />
+      </section>
     </>
   );
-};
+}
 
-function NoteList({ topic, onDelete }: { topic: string; onDelete: (id: string) => void }) {
+function NoteList({
+  topic,
+  onDelete,
+  onEdit,
+  kind,
+}: {
+  topic: string;
+  kind: string;
+  onEdit: (n: LectureNote) => void;
+  onDelete: (n: LectureNote) => void;
+}) {
   const { role, appUser } = useAuth();
-  const feed = useNotes(topic);
+  const feed = useNotes(topic, kind);
   return (
     <>
       {feed.offline && <p role="status">Çevrimdışı · Yalnızca cihazdaki notlar gösteriliyor.</p>}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
         {feed.notes.map((n) => (
-          <article key={n.id} className="vk-card">
-            <button className="vk-open" onClick={() => feed.open(n.id)}>
+          <article key={n.id} className="vk-card flex flex-col">
+            <button className="vk-open flex-1" onClick={() => feed.open(n.id)}>
               {n.imageUrl ? (
                 <img
                   loading="lazy"
@@ -240,7 +341,17 @@ function NoteList({ topic, onDelete }: { topic: string; onDelete: (id: string) =
                 />
               ) : (
                 <span className="grid place-items-center rounded-md w-20 h-28 bg-teal-50 text-teal-800">
-                  <FileText size={30} />
+                  {n.pdf ? (
+                    <strong>
+                      PDF
+                      <br />
+                      {n.pdf.pages} sf.
+                    </strong>
+                  ) : n.table ? (
+                    <strong>Tablo</strong>
+                  ) : (
+                    <FileText size={30} />
+                  )}
                 </span>
               )}
               <span className="flex flex-col gap-1 flex-1 min-w-0">
@@ -254,13 +365,18 @@ function NoteList({ topic, onDelete }: { topic: string; onDelete: (id: string) =
               <ChevronRight aria-hidden size={18} className="shrink-0 text-slate-500" />
             </button>
             {(role === 'admin' || (n.authorId === appUser?.uid && role === 'teacher')) && (
-              <button
-                className="absolute bottom-0 right-0 text-rose-700 dark:text-rose-300 bg-white dark:bg-[#111927] rounded-xl"
-                aria-label={n.title + ' notunu sil'}
-                onClick={() => onDelete(n.id)}
-              >
-                <Trash2 size={18} />
-              </button>
+              <div className="flex justify-end gap-3 border-t border-slate-500/20">
+                <button className="vk-accent" onClick={() => onEdit(n)}>
+                  Düzenle
+                </button>
+                <button
+                  className="text-rose-700 dark:text-rose-300"
+                  aria-label={n.title + ' notunu sil'}
+                  onClick={() => onDelete(n)}
+                >
+                  <Trash2 size={18} />
+                </button>
+              </div>
             )}
           </article>
         ))}

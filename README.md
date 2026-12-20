@@ -18,6 +18,13 @@
 
 **[Web uygulamasını aç](https://victorkimya.web.app)** · [Web sürümleri](https://github.com/basaransemih/Victor-Kimya/releases) · [Android APK indir](https://github.com/basaransemih/Victor-Kimya-Android/releases/latest)
 
+## 1.2 sürümünde
+
+- **Sohbet** en yeni 50 mesajla açılır. Önceki mesajları yükleyebilir, yüklü mesajlarda arama yapabilir ve belirli bir mesaja yanıt verebilirsiniz. Metin taslakları bu sekmede her kanal ve kullanıcı için ayrı tutulur.
+- **PDF notları** için öğretmen veya yönetici hesabıyla Notlar → Not paylaş yolunu izleyin. Şifresiz, en fazla 5 MB PDF seçin. Sayfayı büyütmek için dokunun. Web sürümünde dosya indirme bağlantısı da vardır.
+- **Kimya tabloları** için Profil → Yönetim paneli → Kimya tabloları → Tablo ekle yolunu izleyin. Elementler, iyonlar ve asit-baz örneklerini düzenleyin veya elektronik tablodan hücreleri yapıştırın. Öğrenciler Notlar → Tablolar üzerinden erişip satırlarda arayabilir.
+- **Yönetim merkezi** kullanıcıları, soruları, ders notlarını, tabloları, kanalları, mesajları ve şikâyetleri ayrı bölümlerde gösterir. Kanalı kilitlemek yazmayı durdurur. Arşivlemek kanalı listeden gizler ve mesajları korur.
+
 ## Telefonda ders çalışma
 
 | Notlar | Okuyucu | Yakınlaştırma |
@@ -63,7 +70,10 @@ Yerel Firebase testleri için Firebase CLI ve Java kurulu olmalı. `VITE_USE_EMU
 npm run build
 npm --prefix functions run lint
 npm run test:mobile
+npx firebase-tools@15.37.0 emulators:exec --only firestore --project demo-victor-kimya "node tests/content.mjs"
 ```
+
+İçerik testi Java 21 ile başlatılan yerel Firestore emülatöründeki demo verisini sıfırlar. 5 MB PDF, yetkiler, kimya tablosu, yanıtlar ve 105 mesajlık geçmişi kontrol eder.
 
 Mobil testler Windows'ta Edge, Linux'ta Chrome kullanır. [Test senaryosu](tests/mobile.mjs) gerçek React bileşenlerini 35 örnek not ve taklit Firestore bağlantısıyla çalıştırır. Üretim verisine erişmez. Üç rolü ve sekiz ekran genişliğini kontrol eder. Ekran görüntülerini [docs/screens](docs/screens) içine yazar.
 

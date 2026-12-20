@@ -1,5 +1,12 @@
 # Victor Kimya — Mimari Tasarım, Klasör Yapısı ve Veri Şeması
 
+## 1.2 içerik modeli
+
+- PDF varsa `lectureNotes/{id}.pdf` dosya adını, bayt sayısını, sayfa ve parça sayısını tutar. İkili veri `pdfParts/0` ile başlayarak parça başına en fazla 768 KiB olacak şekilde ayrı belgelerde saklanır. Gönderim ve silme toplu yazma işlemleridir. Bir PDF açıldığında en çok yedi parça okunur. PDF.js ve worker yalnızca PDF kullanıldığında yüklenir.
+- Yönetici tabloları notun `table` alanında sekmeyle ayrılmış düz metindir. İlk satır başlıktır. Arayüz en fazla 12 sütun ve 150 veri satırı destekler. Öğrenci aramasında formüller çalıştırılmaz.
+- Kanalın `isLocked` değeri yazmayı durdurur. `archived` kanalı öğrenci menüsünden gizler. Arşiv bir gizlilik sınırı değildir. Mesajın `replyTo` alanı aynı kanaldaki mesaja işaret eder.
+- Sunucu kuralları öğretmen veya yönetici hesaplarından PDF, yalnız yöneticiden tablo ve kanal değişiklikleri kabul eder. PDF içeriğinin açılabilirliği istemcide test edilir.
+
 ## Mobil okuyucu ve görsel akışı
 
 - `LectureNotesPage` konu değiştiğinde önceki sorgu dinleyicilerini kapatır. `useNotes` her sayfada 30 not gösterir. Sonraki kaydın varlığını belirlemek için 31 kayıt ister ve bir sonraki sayfayı gösterilen son belgenin ardından başlatır.

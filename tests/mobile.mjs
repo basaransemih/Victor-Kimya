@@ -29,6 +29,10 @@ const result = await build({
     {
       name: 'fixtures',
       setup(b) {
+        b.onResolve({ filter: /pdfjs-dist/ }, () => ({ path: 'pdf', namespace: 'pdf' }));
+        b.onLoad({ filter: /.*/, namespace: 'pdf' }, () => ({
+          contents: 'export default "";export const GlobalWorkerOptions={},getDocument=()=>{}',
+        }));
         b.onResolve({ filter: /^(@\/(contexts|config\/firebase)|firebase\/firestore)/ }, (a) => ({
           path: 'fixture',
           namespace: 'mock',
@@ -37,7 +41,7 @@ const result = await build({
           contents: `
       export const useAuth=()=>({appUser:{displayName:'Deniz',uid:'1'},role:location.search.slice(1)}),
         useTheme=()=>({theme:'light',toggleTheme:()=>document.documentElement.classList.toggle('dark')}),
-        db={},collection=(_,name)=>name,doc=(_,name,id)=>({id}),limit=n=>({n}),where=(_,op,topic)=>({topic}),
+        Bytes={},writeBatch=()=>{},getDoc=()=>{},db={},collection=(_,name)=>name,doc=(_,name,id)=>({id}),limit=n=>({n}),where=(_,op,topic)=>({topic}),
         query=(base,...args)=>Object.assign({base},...args),orderBy=()=>({}),documentId=()=>'',startAfter=d=>({after:d.id}),
         deleteDoc=()=>{},setDoc=()=>{},serverTimestamp=()=>{},updateDoc=()=>{}
       const canvas=document.createElement('canvas')
