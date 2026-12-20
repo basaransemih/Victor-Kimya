@@ -69,6 +69,8 @@ try {
   });
   p.on('dialog', (d) => d.accept());
   const go = async (path) => {
+    // Firestore updates the local snapshot before the emulator acknowledges the write.
+    await p.evaluate(() => window.flushWrites?.());
     await p.goto('http://127.0.0.1:5187/' + path);
     await p.getByRole('main').first().waitFor();
   };
@@ -90,6 +92,7 @@ try {
   await btn('+ Kanal ekle').click();
   await p.getByLabel('Kanal adı').fill('Deneyler');
   await btn('Kaydet').click();
+  await btn('Kaydet').waitFor({ state: 'detached' });
   await visible('Deneyler');
   await go('notes?teacher');
   await btn('Not paylaş').click();

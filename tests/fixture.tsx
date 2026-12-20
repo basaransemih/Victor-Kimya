@@ -1,7 +1,7 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { initializeApp } from 'firebase/app';
-import { connectFirestoreEmulator, getFirestore, doc, setDoc } from 'firebase/firestore';
+import { connectFirestoreEmulator, getFirestore, doc, setDoc, waitForPendingWrites } from 'firebase/firestore';
 import { getFunctions } from 'firebase/functions';
 import { BrowserRouter } from 'react-router-dom';
 import '../src/index.css';
@@ -14,6 +14,7 @@ export const functions = getFunctions(app);
 connectFirestoreEmulator(db, '127.0.0.1', 8080, { mockUserToken: { sub: role, role } });
 export const useAuth = () => ({ appUser: user, role });
 export const useTheme = () => ({ theme: 'light' });
+window.flushWrites = () => waitForPendingWrites(db);
 window.tryWrite = async (path, data) => {
   try {
     await setDoc(doc(db, path), data);
