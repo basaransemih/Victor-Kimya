@@ -57,7 +57,7 @@ export function initAppCheck(): AppCheck | null {
   }
 
   const debugToken = import.meta.env.VITE_APP_CHECK_DEBUG_TOKEN;
-  if (debugToken) {
+  if (import.meta.env.DEV && debugToken) {
     window.FIREBASE_APPCHECK_DEBUG_TOKEN = debugToken === 'true' ? true : debugToken;
   }
 

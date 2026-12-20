@@ -47,6 +47,19 @@ export async function ensureUserDocument(user: User): Promise<void> {
     });
   }
 
+  if (snapshot.exists()) {
+    const profile = snapshot.data();
+    const google =
+      user.providerData.find((p) => p.providerId === 'google.com')?.photoURL || user.photoURL;
+    const followsGoogle =
+      profile.photoSource === 'google' ||
+      (!profile.photoSource &&
+        (!profile.photoURL || /^https:\/\/[^/]*\.googleusercontent\.com\//i.test(profile.photoURL)));
+    if (followsGoogle && google && profile.photoURL !== google) {
+      await setDoc(userRef, { photoURL: google, updatedAt: serverTimestamp() }, { merge: true });
+    }
+  }
+
   // E-posta gibi hassas verileri ayrı alt koleksiyona yazar (yalnızca sahip + admin okuyabilir)
   const privateMetaRef = doc(db, 'users', user.uid, 'private', 'meta');
   await setDoc(
@@ -55,7 +68,7 @@ export async function ensureUserDocument(user: User): Promise<void> {
       email: user.email || '',
       updatedAt: serverTimestamp(),
     },
-    { merge: true }
+    { merge: true },
   );
 }
 
@@ -71,13 +84,11 @@ export async function signInWithGoogle(): Promise<User> {
     }
     const credential = GoogleAuthProvider.credential(idToken);
     const userCred = await signInWithCredential(auth, credential);
-    await ensureUserDocument(userCred.user);
     return userCred.user;
   }
 
   try {
     const userCred = await signInWithPopup(auth, googleProvider);
-    await ensureUserDocument(userCred.user);
     return userCred.user;
   } catch (error: unknown) {
     const code = (error as { code?: string })?.code;
@@ -93,15 +104,15 @@ export async function handleRedirectSignInResult(): Promise<User | null> {
   if (Capacitor.isNativePlatform()) return null;
   const result = await getRedirectResult(auth);
   if (result?.user) {
-    await ensureUserDocument(result.user);
     return result.user;
   }
   return null;
 }
 
-export async function getUserClaimsRole(user: User): Promise<{ role: UserRole; banned: boolean }> {
+export async function getUserClaimsRole(user: User): Promise<{ role: UserRole | null; banned: boolean }> {
   const tokenResult = await user.getIdTokenResult();
-  const role = (tokenResult.claims.role as UserRole | undefined) || 'student';
+  const raw = tokenResult.claims.role;
+  const role = raw === undefined ? null : raw === 'admin' || raw === 'teacher' ? raw : 'student';
   const banned = Boolean(tokenResult.claims.banned);
   return { role, banned };
 }

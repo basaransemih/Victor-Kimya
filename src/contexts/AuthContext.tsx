@@ -29,7 +29,7 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [appUser, setAppUser] = useState<AppUser | null>(null);
-  const [claimRole, setClaimRole] = useState<UserRole>('student');
+  const [claimRole, setClaimRole] = useState<UserRole | null>(null);
   const [claimBanned, setClaimBanned] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(true);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -41,13 +41,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     let unsubscribeUserDoc: (() => void) | null = null;
 
+    let version = 0;
     const unsubscribeAuth = onAuthStateChanged(auth, async (user) => {
+      const current = ++version;
+      const stale = () => version !== current || auth.currentUser !== user;
       if (unsubscribeUserDoc) {
         unsubscribeUserDoc();
         unsubscribeUserDoc = null;
       }
 
       setFirebaseUser(user);
+      if (user) {
+        setAppUser(null);
+        setClaimRole(null);
+        setLoading(true);
+      }
 
       if (!user) {
         setAppUser(null);
@@ -61,6 +69,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         // Profil dinleyicisini hemen başlat (yerel önbellekten anında açılır)
         let refreshedOnce = false;
         const claims = await getUserClaimsRole(user);
+        if (stale()) return;
         setClaimRole(claims.role);
         setClaimBanned(claims.banned);
 
@@ -72,30 +81,38 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         unsubscribeUserDoc = onSnapshot(
           userDocRef,
           async (snap) => {
+            if (stale()) return;
             if (snap.exists()) {
               const data = snap.data() as AppUser;
               setAppUser(data);
 
-              if (!refreshedOnce && (data.role !== claims.role || data.isBanned !== claims.banned)) {
+              if (
+                !refreshedOnce &&
+                ((claims.role !== null && data.role !== claims.role) || data.isBanned !== claims.banned)
+              ) {
                 refreshedOnce = true;
                 try {
                   await user.getIdToken(true);
                   const updatedClaims = await getUserClaimsRole(user);
+                  if (stale()) return;
                   setClaimRole(updatedClaims.role);
                   setClaimBanned(updatedClaims.banned);
                 } catch {
                   // Çevrimdışıysa mevcut oturumu koru
                 }
               }
-            }
-            setLoading(false);
+            } else setAppUser(null);
+            if (!stale()) setLoading(false);
           },
           (err) => {
+            if (stale()) return;
+            setAppUser(null);
             console.error('[Auth] Profil dinleme hatası:', err);
             setLoading(false);
-          }
+          },
         );
       } catch (err) {
+        if (stale()) return;
         console.error('[Auth] Başlatma hatası:', err);
         setAuthError('Kullanıcı oturumu doğrulanırken bir hata oluştu.');
         setLoading(false);
@@ -103,6 +120,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
 
     return () => {
+      version++;
       unsubscribeAuth();
       if (unsubscribeUserDoc) unsubscribeUserDoc();
     };
@@ -127,8 +145,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const refreshClaims = useCallback(async () => {
     await refreshAuthToken();
-    if (auth.currentUser) {
-      const updated = await getUserClaimsRole(auth.currentUser);
+    const user = auth.currentUser;
+    if (user) {
+      const updated = await getUserClaimsRole(user);
+      if (auth.currentUser !== user) return;
       setClaimRole(updated.role);
       setClaimBanned(updated.banned);
     }
@@ -136,7 +156,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // Güvenlik: Her iki kaynakta da en kısıtlı rol/ban durumu esas alınır
   const effectiveRole: UserRole =
-    appUser?.role && claimRole === appUser.role ? appUser.role : appUser?.role || claimRole;
+    appUser && (claimRole === null || claimRole === appUser.role) ? appUser.role : 'student';
   const effectiveBanned = Boolean(claimBanned || appUser?.isBanned);
 
   return (

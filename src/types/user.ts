@@ -12,6 +12,7 @@ export interface UserStats {
 export interface AppUser {
   uid: string;
   displayName: string;
+  photoSource?: 'google' | 'upload' | 'none';
   photoURL: string | null;
   role: UserRole;
   isBanned: boolean;

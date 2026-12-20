@@ -7,20 +7,20 @@ import { ErrorBoundary } from '@/components/common/ErrorBoundary';
 import { AppLayout } from '@/components/common/AppLayout';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { LoginPage } from '@/pages/LoginPage';
-import { StudentDashboard } from '@/pages/StudentDashboard';
-import { QuestionPoolPage } from '@/pages/QuestionPoolPage';
+const StudentDashboard = lazy(() => import('@/pages/StudentDashboard').then(m => ({default: m.StudentDashboard})));
+const QuestionPoolPage = lazy(() => import('@/pages/QuestionPoolPage').then(m => ({default: m.QuestionPoolPage})));
 
+const ProfilePage = lazy(() => import('./pages/ProfilePage'));
+const TeacherDashboard = lazy(() => import('./pages/TeacherDashboard'));
 const SolveQuestionPage = lazy(() =>
-  import('@/pages/SolveQuestionPage').then((m) => ({ default: m.SolveQuestionPage }))
+  import('@/pages/SolveQuestionPage').then((m) => ({ default: m.SolveQuestionPage })),
 );
 const LectureNotesPage = lazy(() =>
-  import('@/pages/LectureNotesPage').then((m) => ({ default: m.LectureNotesPage }))
+  import('@/pages/LectureNotesPage').then((m) => ({ default: m.LectureNotesPage })),
 );
-const ChatHubPage = lazy(() =>
-  import('@/pages/ChatHubPage').then((m) => ({ default: m.ChatHubPage }))
-);
+const ChatHubPage = lazy(() => import('@/pages/ChatHubPage').then((m) => ({ default: m.ChatHubPage })));
 const AdminDashboard = lazy(() =>
-  import('@/pages/AdminDashboard').then((m) => ({ default: m.AdminDashboard }))
+  import('@/pages/AdminDashboard').then((m) => ({ default: m.AdminDashboard })),
 );
 
 const HomeRedirect: React.FC = () => {
@@ -34,7 +34,7 @@ const HomeRedirect: React.FC = () => {
     return <Navigate to="/login" replace />;
   }
 
-  const target = role === 'teacher' || role === 'admin' ? '/pool' : '/student';
+  const target = role === 'teacher' ? '/teacher' : role === 'admin' ? '/admin' : '/student';
   return <Navigate to={target} replace />;
 };
 
@@ -61,7 +61,15 @@ export const App: React.FC = () => {
                   <Route path="/pool/solve/:questionId" element={<SolveQuestionPage />} />
                   <Route path="/notes" element={<LectureNotesPage />} />
                   <Route path="/chat" element={<ChatHubPage />} />
-                  <Route path="/teacher" element={<Navigate to="/pool" replace />} />
+                  <Route path="/profile" element={<ProfilePage />} />
+                  <Route
+                    path="/teacher"
+                    element={
+                      <ProtectedRoute allowedRoles={['teacher', 'admin']}>
+                        <TeacherDashboard />
+                      </ProtectedRoute>
+                    }
+                  />
                   <Route
                     path="/admin"
                     element={

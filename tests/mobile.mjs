@@ -1,3 +1,4 @@
+import { checkAccess } from './accessibility.mjs';
 import { chromium } from 'playwright-core';
 import { build } from 'esbuild';
 import fs from 'node:fs';
@@ -64,6 +65,7 @@ const result = await build({
       }
       export const getDocs=async q=>snap(q)
       export function onSnapshot(q,options,cb,err){
+        if(q.id==='learning'){options({data:()=>({})});return}
         if(q==='notifications'||q.base==='notifications')return
         const emit=()=>window.rejectNotes?err(new Error('test')):cb(snap(q))
         listeners.add(emit);emit()
@@ -90,9 +92,15 @@ await page.route('http://localhost/**', (route) =>
   route.fulfill({
     contentType: 'text/html',
     body:
-      '<meta charset="utf-8"><style>' +
-      fs.readFileSync('dist/assets/' + css, 'utf8') +
-      '</style><div id="root" class="min-h-screen bg-[#F6F7F9] dark:bg-[#0B1120] pb-24 dark:text-white"></div>',
+      '<!doctype html><html lang="tr"><title>Victor Kimya</title><meta charset="utf-8"><style>' +
+      fs
+        .readFileSync('dist/assets/' + css, 'utf8')
+        .replace(
+          /\/assets\/(inter-latin[^)]+woff2)/g,
+          (_, file) =>
+            'data:font/woff2;base64,' + fs.readFileSync('dist/assets/' + file).toString('base64'),
+        ) +
+      '</style><div id="root" class="vk-layout min-h-screen bg-[#F6F7F9] dark:bg-[#0B1120] pb-24 dark:text-white"></div>',
   }),
 );
 async function open(role = 'student') {
@@ -129,8 +137,29 @@ async function drag(x, y, dx, dy) {
   await page.waitForTimeout(100);
 }
 await shot('liste');
+await checkAccess(page, 'notlar');
+await page.evaluate(() => document.documentElement.classList.add('dark'));
+await checkAccess(page, 'notlar koyu');
+await page.evaluate(() => document.documentElement.classList.remove('dark'));
+await button('Profil').click();
+await page.keyboard.press('Escape');
+assert(await button('Profil').evaluate((el) => el === document.activeElement));
+const lookup = page.getByRole('searchbox');
+await lookup.fill('KARIŞIMLAR');
+assert.equal(await page.locator('article').count(), 1);
+await card(1).click();
+assert.equal(await title(), 'Karışımlar');
+await page.keyboard.press('Escape');
+await page.locator('dialog').waitFor({ state: 'detached' });
+assert.equal(await lookup.inputValue(), 'KARIŞIMLAR');
+await lookup.fill('');
 await card(1).click();
 await shot('not');
+await checkAccess(page, 'okuyucu');
+const reading = button('Büyük yazı ve geniş satır aralığı');
+await reading.click();
+assert.equal(await reading.getAttribute('aria-pressed'), 'true');
+await reading.click();
 await zoom();
 await shot('gorsel');
 await drag(380, 320, -170, 0);

@@ -11,7 +11,7 @@ export const LoadingSpinner: React.FC<{ label?: string }> = ({
       </div>
       <div className="flex items-center gap-2">
         <div className="h-4 w-4 rounded-full border-2 border-slate-300 dark:border-slate-700 border-t-[#0F2942] dark:border-t-teal-400 animate-spin" />
-        <p className="text-sm font-medium text-slate-500 dark:text-slate-400">{label}</p>
+        <p role="status" className="text-sm font-medium text-slate-500 dark:text-slate-400">{label}</p>
       </div>
     </div>
   );

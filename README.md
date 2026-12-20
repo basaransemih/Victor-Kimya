@@ -18,6 +18,21 @@
 
 **[Web uygulamasını aç](https://victorkimya.web.app)** · [Web sürümleri](https://github.com/basaransemih/Victor-Kimya/releases) · [Android APK indir](https://github.com/basaransemih/Victor-Kimya-Android/releases/latest)
 
+## Profil ve eğitim araçları
+
+- **Profil → Profil ayarları** bölümünden fotoğraf, görünen ad ve öğrenci sınıfı değiştirilebilir. Fotoğrafı kaldırdığınızda adınızın baş harfleri görünür. Özel yüklemeler Google oturumu yenilendiğinde korunur.
+- **Öğretmen paneli** bekleyen soruları, üstlenilen işleri ve çözümleri ayrı gösterir. Tercihler bölümünde konu, sınıf ve çözüm ekranının başlangıç modu kaydedilir.
+- **Yönetim merkezi → Ayarlar** üzerinden ders notlarına duyuru eklenir ve Instagram kaynak bağlantıları açılıp kapatılır. Kullanıcılar rol ve hesap durumuna göre filtrelenebilir.
+- **Toplu yükle** bölümünde öğretmen ve yöneticiler JPEG, PNG, WebP veya PDF dosyaları seçebilir. Her dosya ayrı bir ders notudur. En fazla 50 dosya seçilebilir, her dosya en fazla 5 MB olabilir. Yükleme öncesi başlık, konu, sınıf ve kaynak bilgisini kontrol edin. Başarısız dosyaları aynı listede tekrar deneyebilirsiniz.
+- **Instagram kaynakları** bölümü [@biktookimya](https://www.instagram.com/biktookimya/) profilinde görünen öne çıkanlara bağlantı verir. Instagram oturum açılmasını isteyebilir. Bağlantılar, uygulamaya yüklenmiş ders notlarından ayrı gösterilir.
+
+## 1.3 sürümünde
+
+- **Havuz → Durumu değiştir** ile öğretmen ve yönetici soruyu üstlenebilir veya yazılı çözüm yayımlayabilir. Fotoğraf ve çizim için **Üstlen ve çöz** seçeneğini kullanın.
+- Öğretmen kendi sorusunu havuza bırakabilir veya kendi tamamladığı çözümü yeniden açabilir. Yönetici diğer öğretmenlerin sorularını da havuza döndürebilir. Yeni çözüm yayımlanana kadar önceki yanıt görünür. Yeni yanıt öncekinin yerine geçer.
+- Havuzda liste ve kart görünümü, eski veya yeni soru sırası ve daha fazla kayıt yükleme seçenekleri bulunur. Arama yüklü kayıtlarda öğrenci adını, konuyu ve soru metnini tarar.
+- Sorularım ekranındaki filtreler son 30 sorunun durum sayılarını gösterir. Not okuyucudaki yazı boyutu ve havuzdaki görünüm seçimi cihazda saklanır.
+
 ## 1.2 sürümünde
 
 - **Sohbet** en yeni 50 mesajla açılır. Önceki mesajları yükleyebilir, yüklü mesajlarda arama yapabilir ve belirli bir mesaja yanıt verebilirsiniz. Metin taslakları bu sekmede her kanal ve kullanıcı için ayrı tutulur.
@@ -70,6 +85,7 @@ Yerel Firebase testleri için Firebase CLI ve Java kurulu olmalı. `VITE_USE_EMU
 npm run build
 npm --prefix functions run lint
 npm run test:mobile
+node tests/login.mjs
 npx firebase-tools@15.37.0 emulators:exec --only firestore --project demo-victor-kimya "node tests/content.mjs"
 ```
 

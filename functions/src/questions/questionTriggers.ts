@@ -110,7 +110,7 @@ export const onQuestionUpdated = onDocumentUpdated(
         await db.collection('notifications').add({
           userId: after.studentId,
           title: 'Kimya Sorunuz Çözüldü!',
-          body: `"${after.title}" başlıklı sorunuzun kalemle adım adım çözümü hazır.`,
+          body: `"${after.title}" başlıklı sorunuzun öğretmen çözümü hazır.`,
           type: 'question_solved',
           questionId,
           isRead: false,
@@ -173,7 +173,7 @@ export const releaseExpiredLocks = onSchedule(
         lockedAt: null,
         lockExpiresAt: null,
         updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-      });
+      }, { lastUpdateTime: docSnap.updateTime });
     });
 
     await batch.commit();

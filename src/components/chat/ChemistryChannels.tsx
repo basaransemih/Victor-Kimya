@@ -272,7 +272,7 @@ function Conversation({ channel }: { channel: ChatChannel }) {
                 <div className="flex justify-end -mb-2">
                   {!channel.isLocked && (
                     <button
-                      aria-label="Yanıtla"
+                      aria-label="Yanıtla" disabled={busy}
                       onClick={() => {
                         setReply(m);
                         input.current?.focus();

@@ -4,6 +4,7 @@ import {
   deleteDoc,
   doc,
   limit,
+  limitToLast,
   onSnapshot,
   orderBy,
   query,
@@ -41,7 +42,7 @@ export async function createQuestion(input: CreateQuestionInput): Promise<string
   const { downloadUrl, storagePath } = await uploadQuestionImage(
     input.studentId,
     questionId,
-    input.imageFile
+    input.imageFile,
   );
 
   await setDoc(questionRef, {
@@ -79,7 +80,7 @@ export async function deletePendingQuestion(questionId: string): Promise<void> {
 export async function lockQuestionForSolving(
   questionId: string,
   teacherId: string,
-  teacherName: string
+  teacherName: string,
 ): Promise<void> {
   const qRef = doc(db, 'questions', questionId);
   const expiresAt = Timestamp.fromMillis(Date.now() + QUESTION_LOCK_MINUTES * 60 * 1000);
@@ -102,10 +103,11 @@ export async function lockQuestionForSolving(
 
     if (data.status === 'cozuluyor' && data.lockedBy !== teacherId && !isExpired) {
       throw new Error(
-        `Bu soru şu anda ${data.lockedByName || 'başka bir öğretmen'} tarafından çözülüyor.`
+        `Bu soru şu anda ${data.lockedByName || 'başka bir öğretmen'} tarafından çözülüyor.`,
       );
     }
 
+    if (data.status === 'cozuluyor' && data.lockedBy === teacherId && !isExpired) return;
     tx.update(qRef, {
       status: 'cozuluyor',
       lockedBy: teacherId,
@@ -117,13 +119,66 @@ export async function lockQuestionForSolving(
   });
 }
 
+const released = {
+  lockedBy: null,
+  lockedByName: null,
+  lockedAt: null,
+  lockExpiresAt: null,
+};
+
+export async function changeQuestionStatus(
+  question: Question,
+  status: Question['status'],
+  user: { uid: string; displayName: string },
+  answer = '',
+) {
+  const ref = doc(db, 'questions', question.id);
+  const text = answer.trim();
+  if (status === 'cozuldu' && (text.length < 3 || text.length > 2000))
+    throw Error('Çözüm 3–2000 karakter olmalı.');
+  await runTransaction(db, async (tx) => {
+    const current = await tx.get(ref);
+    const data = current.data() as Question | undefined;
+    if (
+      !data ||
+      data.status !== question.status ||
+      data.lockedBy !== question.lockedBy ||
+      data.updatedAt?.toMillis() !== question.updatedAt?.toMillis()
+    ) {
+      throw Error('Bu soru değişti. Pencereyi kapatıp güncel kaydı açın.');
+    }
+    const update = { status, updatedAt: serverTimestamp() };
+    if (status === 'bekliyor') {
+      // Keep the previous solution visible until its replacement is ready.
+      tx.update(ref, { ...update, ...released });
+    } else if (status === 'cozuluyor') {
+      tx.update(ref, {
+        ...update,
+        lockedBy: user.uid,
+        lockedByName: user.displayName,
+        lockedAt: serverTimestamp(),
+        lockExpiresAt: Timestamp.fromMillis(Date.now() + QUESTION_LOCK_MINUTES * 60000),
+      });
+    } else {
+      tx.update(ref, {
+        ...update,
+        ...released,
+        solvedBy: user.uid,
+        solvedByName: user.displayName,
+        solvedAt: serverTimestamp(),
+        solutionNote: text,
+        solutionImageUrl: null,
+        solutionImagePath: null,
+        studentRating: null,
+      });
+    }
+  });
+}
+
 export async function unlockQuestion(questionId: string): Promise<void> {
   await updateDoc(doc(db, 'questions', questionId), {
     status: 'bekliyor',
-    lockedBy: null,
-    lockedByName: null,
-    lockedAt: null,
-    lockExpiresAt: null,
+    ...released,
     updatedAt: serverTimestamp(),
   });
 }
@@ -133,16 +188,14 @@ export async function submitSolution(
   teacherId: string,
   teacherName: string,
   solutionBlob: Blob,
-  solutionNote: string
+  solutionNote: string,
 ): Promise<void> {
-  const { downloadUrl, storagePath } = await uploadSolutionImage(
-    teacherId,
-    questionId,
-    solutionBlob
-  );
+  const { downloadUrl, storagePath } = await uploadSolutionImage(teacherId, questionId, solutionBlob);
 
   await updateDoc(doc(db, 'questions', questionId), {
     status: 'cozuldu',
+    ...released,
+    studentRating: null,
     solutionImageUrl: downloadUrl,
     solutionImagePath: storagePath,
     solutionNote: solutionNote.trim() || null,
@@ -162,12 +215,12 @@ export async function submitCommunitySolution(
   authorName: string,
   authorRole: UserRole,
   solutionBlob: Blob,
-  note: string
+  note: string,
 ): Promise<void> {
   const { downloadUrl, storagePath } = await uploadCommunitySolutionImage(
     authorId,
     questionId,
-    solutionBlob
+    solutionBlob,
   );
 
   await addDoc(collection(db, 'questions', questionId, 'solutions'), {
@@ -188,7 +241,7 @@ export async function approveCommunitySolution(
   questionId: string,
   solutionId: string,
   teacherId: string,
-  approved: boolean
+  approved: boolean,
 ): Promise<void> {
   await updateDoc(doc(db, 'questions', questionId, 'solutions', solutionId), {
     isTeacherApproved: approved,
@@ -197,10 +250,7 @@ export async function approveCommunitySolution(
   });
 }
 
-export async function deleteCommunitySolution(
-  questionId: string,
-  solutionId: string
-): Promise<void> {
+export async function deleteCommunitySolution(questionId: string, solutionId: string): Promise<void> {
   await deleteDoc(doc(db, 'questions', questionId, 'solutions', solutionId));
 }
 
@@ -213,13 +263,14 @@ export async function rateSolvedQuestion(questionId: string, rating: number): Pr
 
 export function subscribeStudentQuestions(
   studentId: string,
-  callback: (questions: Question[]) => void
+  callback: (questions: Question[]) => void,
+  onError?: () => void,
 ) {
   const q = query(
     collection(db, 'questions'),
     where('studentId', '==', studentId),
     orderBy('createdAt', 'desc'),
-    limit(30)
+    limit(30),
   );
 
   return onSnapshot(
@@ -228,33 +279,47 @@ export function subscribeStudentQuestions(
       const items = snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Question, 'id'>) }));
       callback(items);
     },
-    (err) => console.error('[subscribeStudentQuestions]', err)
+    (err) => {
+      console.error('[subscribeStudentQuestions]', err);
+      onError?.();
+    },
   );
 }
 
 export function subscribeQuestionPool(
   statusFilter: 'bekliyor' | 'cozuluyor' | 'cozuldu' | 'all',
-  callback: (questions: Question[]) => void
+  callback: (questions: Question[]) => void,
+  onError?: () => void,
+  count = 30,
+  oldest = false,
 ) {
   const base = collection(db, 'questions');
   const q =
     statusFilter === 'all'
-      ? query(base, orderBy('createdAt', 'desc'), limit(30))
-      : query(base, where('status', '==', statusFilter), orderBy('createdAt', 'desc'), limit(30));
+      ? query(base, orderBy('createdAt', 'desc'), oldest ? limitToLast(count) : limit(count))
+      : query(
+          base,
+          where('status', '==', statusFilter),
+          orderBy('createdAt', 'desc'),
+          oldest ? limitToLast(count) : limit(count),
+        );
 
   return onSnapshot(
     q,
     (snap) => {
       const items = snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Question, 'id'>) }));
-      callback(items);
+      callback(oldest ? items.reverse() : items);
     },
-    (err) => console.error('[subscribeQuestionPool]', err)
+    (err) => {
+      console.error('[subscribeQuestionPool]', err);
+      onError?.();
+    },
   );
 }
 
 export function subscribeQuestionById(
   questionId: string,
-  callback: (question: Question | null) => void
+  callback: (question: Question | null) => void,
 ) {
   return onSnapshot(doc(db, 'questions', questionId), (snap) => {
     if (!snap.exists()) {
@@ -267,15 +332,10 @@ export function subscribeQuestionById(
 
 export function subscribeCommunitySolutions(
   questionId: string,
-  callback: (solutions: CommunitySolution[]) => void
+  callback: (solutions: CommunitySolution[]) => void,
 ) {
-  const q = query(
-    collection(db, 'questions', questionId, 'solutions'),
-    orderBy('createdAt', 'desc')
-  );
+  const q = query(collection(db, 'questions', questionId, 'solutions'), orderBy('createdAt', 'desc'));
   return onSnapshot(q, (snap) => {
-    callback(
-      snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<CommunitySolution, 'id'>) }))
-    );
+    callback(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<CommunitySolution, 'id'>) })));
   });
 }

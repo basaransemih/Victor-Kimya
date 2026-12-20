@@ -1,3 +1,4 @@
+import { Avatar } from '@/components/common/Avatar';
 import React, { useState } from 'react';
 import { Ban, CheckCircle2, Search, Shield, UserCheck } from 'lucide-react';
 import { AppUser, UserRole } from '@/types/user';
@@ -14,11 +15,16 @@ export const UserManagement: React.FC<UserManagementProps> = ({ users }) => {
   const [busyUid, setBusyUid] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const filtered = users.filter(
-    (u) =>
-      u.displayName.toLowerCase().includes(search.toLowerCase()) ||
-      u.uid.toLowerCase().includes(search.toLowerCase())
-  );
+  const [roleFilter, filterRole] = useState('all');
+  const [status, filterStatus] = useState('all');
+  const filtered = users.filter((u) => {
+    if (roleFilter !== 'all' && roleFilter !== u.role) return false;
+    if (status !== 'all' && u.isBanned !== (status === 'banned')) return false;
+    return [u.displayName, u.uid]
+      .join(' ')
+      .toLocaleLowerCase('tr')
+      .includes(search.trim().toLocaleLowerCase('tr'));
+  });
 
   const handleRoleChange = async (targetUid: string, newRole: UserRole) => {
     setError(null);
@@ -71,6 +77,32 @@ export const UserManagement: React.FC<UserManagementProps> = ({ users }) => {
         </div>
       </div>
 
+      <div className="grid gap-2 sm:grid-cols-3 items-center">
+        <select
+          className="vk-field"
+          value={roleFilter}
+          aria-label="Rol filtresi"
+          onChange={(e) => filterRole(e.target.value)}
+        >
+          <option value="all">Tüm roller</option>
+          <option value="student">Öğrenci</option>
+          <option value="teacher">Öğretmen</option>
+          <option value="admin">Yönetici</option>
+        </select>
+        <select
+          className="vk-field"
+          value={status}
+          aria-label="Hesap durumu"
+          onChange={(e) => filterStatus(e.target.value)}
+        >
+          <option value="all">Tüm hesaplar</option>
+          <option value="active">Aktif</option>
+          <option value="banned">Askıya alınmış</option>
+        </select>
+        <p className="vk-meta" role="status">
+          {filtered.length} kullanıcı gösteriliyor
+        </p>
+      </div>
       {error && (
         <div className="rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 px-3.5 py-2.5 text-xs font-medium text-rose-700 dark:text-rose-300">
           {error}
@@ -95,17 +127,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({ users }) => {
                 <tr key={u.uid} className="hover:bg-slate-50 dark:hover:bg-slate-900/50">
                   <td className="py-3 pr-3">
                     <div className="flex items-center gap-2.5">
-                      {u.photoURL ? (
-                        <img
-                          src={u.photoURL}
-                          alt={u.displayName}
-                          className="h-8 w-8 rounded-full object-cover border border-slate-200 dark:border-slate-700"
-                        />
-                      ) : (
-                        <div className="h-8 w-8 rounded-full bg-[#0F2942] dark:bg-teal-600 flex items-center justify-center font-bold text-white">
-                          {u.displayName.charAt(0).toUpperCase()}
-                        </div>
-                      )}
+                      <Avatar name={u.displayName} src={u.photoURL} size={34} />
                       <div>
                         <p className="font-bold text-slate-900 dark:text-white">{u.displayName}</p>
                         <p className="text-[10px] text-slate-400 font-mono-code">{u.uid}</p>

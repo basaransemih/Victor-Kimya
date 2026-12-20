@@ -1,14 +1,18 @@
+import { Avatar } from './Avatar';
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   Bell,
-  BookOpen,
+  LayoutDashboard,
+  MessageCircleQuestion,
+  NotebookTabs,
+  Layers3,
+  UserRound,
+  GraduationCap,
   Check,
-  FileText,
   LogOut,
-  MessageSquare,
+  MessagesSquare,
   Moon,
-  PenTool,
   Sun,
 } from 'lucide-react';
 import {
@@ -43,6 +47,7 @@ export const Navbar: React.FC = () => {
   const [openNotif, setOpenNotif] = useState(false);
 
   useEffect(() => {
+    setNotifications([]);
     if (!appUser?.uid) return;
     const q = query(
       collection(db, 'notifications'),
@@ -74,6 +79,12 @@ export const Navbar: React.FC = () => {
   };
 
   const [profile, setProfile] = useState(false);
+  const source = React.useRef<HTMLButtonElement | null>(null);
+  const menu = React.useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (profile || openNotif)
+      menu.current?.querySelector<HTMLElement>('a,button')?.focus({ preventScroll: true });
+  }, [profile, openNotif]);
   const close = () => {
     setProfile(false);
     setOpenNotif(false);
@@ -81,20 +92,27 @@ export const Navbar: React.FC = () => {
   useEffect(() => {
     close();
     const escape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') close();
+      if (e.key === 'Escape' && menu.current) {
+        close();
+        source.current?.focus();
+      }
     };
     window.addEventListener('keydown', escape);
     return () => window.removeEventListener('keydown', escape);
   }, [location.pathname]);
   const items = [
-    { to: '/student', label: 'Sorularım', Icon: BookOpen },
-    { to: '/pool', label: 'Havuz', Icon: PenTool },
-    { to: '/notes', label: 'Notlar', Icon: FileText },
-    { to: '/chat', label: 'Sohbet', Icon: MessageSquare },
+    role === 'teacher'
+      ? { to: '/teacher', label: 'Panel', Icon: GraduationCap }
+      : role === 'admin'
+        ? { to: '/admin', label: 'Yönetim', Icon: LayoutDashboard }
+        : { to: '/student', label: 'Sorularım', Icon: MessageCircleQuestion },
+    { to: '/pool', label: 'Havuz', Icon: Layers3 },
+    { to: '/notes', label: 'Notlar', Icon: NotebookTabs },
+    { to: '/chat', label: 'Sohbet', Icon: MessagesSquare },
   ];
   const links = items.map(({ to, label, Icon }) => (
     <Link key={to} to={to} aria-current={location.pathname.startsWith(to) ? 'page' : undefined}>
-      <Icon size={20} />
+      <Icon aria-hidden size={22} />
       {label}
     </Link>
   ));
@@ -105,13 +123,16 @@ export const Navbar: React.FC = () => {
           <Link to="/pool">
             <BrandLogo size="sm" />
           </Link>
-          <nav className="hidden lg:flex gap-2">{links}</nav>
+          <nav aria-label="Ana menü" className="hidden lg:flex gap-2">
+            {links}
+          </nav>
           <div className="flex">
             <button
-              aria-label="Bildirimler"
+              aria-label={unreadCount ? 'Bildirimler, ' + unreadCount + ' okunmamış' : 'Bildirimler'}
               className="relative"
               aria-expanded={openNotif}
-              onClick={() => {
+              onClick={(e) => {
+                source.current = e.currentTarget;
                 setOpenNotif(!openNotif);
                 setProfile(false);
               }}
@@ -126,18 +147,13 @@ export const Navbar: React.FC = () => {
             <button
               aria-label="Profil"
               aria-expanded={profile}
-              onClick={() => {
+              onClick={(e) => {
+                source.current = e.currentTarget;
                 setProfile(!profile);
                 setOpenNotif(false);
               }}
             >
-              {appUser?.photoURL ? (
-                <img className="rounded-full w-9 h-9" src={appUser.photoURL} alt="" />
-              ) : (
-                <span className="rounded-full w-9 h-9 bg-[#0F2942] text-white grid place-items-center font-bold">
-                  {appUser?.displayName?.[0]}
-                </span>
-              )}
+              <Avatar name={appUser?.displayName || ''} src={appUser?.photoURL} />
             </button>
           </div>
         </div>
@@ -147,14 +163,42 @@ export const Navbar: React.FC = () => {
               className="fixed inset-x-0 bottom-0 top-[calc(4rem+env(safe-area-inset-top))]"
               onClick={close}
             />
-            <div className="vk-menu bg-white dark:bg-[#111927]">
+            <div
+              ref={menu}
+              onKeyDown={(e) => {
+                if (e.key !== 'Tab') return;
+                const buttons = e.currentTarget.querySelectorAll<HTMLElement>('a,button');
+                if (e.target === buttons[e.shiftKey ? 0 : buttons.length - 1]) {
+                  close();
+                  source.current?.focus();
+                }
+              }}
+              className="vk-menu bg-white dark:bg-[#111927]"
+            >
               {profile ? (
                 <div className="grid">
                   <strong>{appUser?.displayName}</strong>
                   <span className="vk-meta">
                     {role === 'admin' ? 'Yönetici' : role === 'teacher' ? 'Öğretmen' : 'Öğrenci'}
                   </span>
-                  {role === 'admin' && <Link to="/admin">Yönetim paneli</Link>}
+                  <Link to="/profile">
+                    <UserRound aria-hidden /> Profil ayarları
+                  </Link>
+                  {role !== 'student' && (
+                    <Link to="/student">
+                      <MessageCircleQuestion aria-hidden /> Sorularım
+                    </Link>
+                  )}
+                  {(role === 'teacher' || role === 'admin') && (
+                    <Link to="/teacher">
+                      <GraduationCap aria-hidden /> Öğretmen paneli
+                    </Link>
+                  )}
+                  {role === 'admin' && (
+                    <Link to="/admin">
+                      <LayoutDashboard aria-hidden /> Yönetim paneli
+                    </Link>
+                  )}
                   <button onClick={toggleTheme}>
                     {theme === 'dark' ? <Sun /> : <Moon />} Temayı değiştir
                   </button>
@@ -166,7 +210,14 @@ export const Navbar: React.FC = () => {
                 <>
                   <div className="flex items-center justify-between">
                     <strong>Bildirimler</strong>
-                    <button onClick={close}>Kapat</button>
+                    <button
+                      onClick={() => {
+                        close();
+                        source.current?.focus();
+                      }}
+                    >
+                      Kapat
+                    </button>
                   </div>
                   {!notifications.length && <p>Henüz bildirim yok.</p>}
                   {notifications.map((n) => (
@@ -176,7 +227,10 @@ export const Navbar: React.FC = () => {
                         <p>{n.body}</p>
                       </div>
                       {!n.isRead && (
-                        <button aria-label="Okundu işaretle" onClick={() => markAsRead(n.id)}>
+                        <button
+                          aria-label={n.title + ' bildirimini okundu işaretle'}
+                          onClick={() => markAsRead(n.id)}
+                        >
                           <Check />
                         </button>
                       )}
@@ -188,7 +242,10 @@ export const Navbar: React.FC = () => {
           </>
         )}
       </header>
-      <nav className="vk-nav vk-bottom lg:hidden fixed inset-x-0 bottom-0 z-40 bg-white dark:bg-[#111927] border-t border-slate-200 dark:border-slate-800">
+      <nav
+        aria-label="Ana menü"
+        className="vk-nav vk-bottom lg:hidden fixed inset-x-0 bottom-0 z-40 bg-white dark:bg-[#111927] border-t border-slate-200 dark:border-slate-800"
+      >
         {links}
       </nav>
     </>

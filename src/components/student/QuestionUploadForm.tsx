@@ -115,33 +115,41 @@ export const QuestionUploadForm: React.FC<QuestionUploadFormProps> = ({ onCreate
     >
       <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
         <div>
-          <h2 className="text-base font-bold text-[#0F2942] dark:text-white">Yeni Kimya Sorusu Sor</h2>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">
-            JPEG / PNG / WEBP • Otomatik Optimize
-          </p>
+          <h2 className="text-base font-bold text-[#0F2942] dark:text-white">Soru sor</h2>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">JPEG, PNG veya WebP</p>
         </div>
       </div>
 
       {error && (
-        <div className="rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 px-3.5 py-2.5 text-xs font-medium text-rose-700 dark:text-rose-300">
+        <div
+          role="alert"
+          className="rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 px-3.5 py-2.5 text-xs font-medium text-rose-700 dark:text-rose-300"
+        >
           {error}
         </div>
       )}
       {successMsg && (
-        <div className="rounded-xl bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800 px-3.5 py-2.5 text-xs font-medium text-teal-800 dark:text-teal-300">
+        <div
+          role="status"
+          className="rounded-xl bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800 px-3.5 py-2.5 text-xs font-medium text-teal-800 dark:text-teal-300"
+        >
           {successMsg}
         </div>
       )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
-          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+          <label
+            htmlFor="question-1"
+            className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
+          >
             Kimya Alt Dalı
           </label>
           <select
+            id="question-1"
             value={topic}
             onChange={(e) => setTopic(e.target.value as ChemistryTopic)}
-            className="w-full rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3 py-2.5 text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:border-[#0F2942] dark:focus:border-teal-500"
+            className="w-full rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3 py-2.5 text-sm text-slate-800 dark:text-slate-100 focus-visible:outline focus:border-[#0F2942] dark:focus:border-teal-500"
           >
             {CHEMISTRY_TOPICS.map((t) => (
               <option key={t} value={t}>
@@ -152,10 +160,14 @@ export const QuestionUploadForm: React.FC<QuestionUploadFormProps> = ({ onCreate
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+          <label
+            htmlFor="question-2"
+            className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
+          >
             Sınıf / Seviye
           </label>
           <select
+            id="question-2"
             value={gradeLevel}
             onChange={(e) => setGradeLevel(e.target.value)}
             className="w-full rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3 py-2.5 text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:border-[#0F2942] dark:focus:border-teal-500"
@@ -170,10 +182,14 @@ export const QuestionUploadForm: React.FC<QuestionUploadFormProps> = ({ onCreate
       </div>
 
       <div>
-        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+        <label
+          htmlFor="question-3"
+          className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
+        >
           Soru Başlığı
         </label>
         <input
+          id="question-3"
           type="text"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
@@ -184,10 +200,14 @@ export const QuestionUploadForm: React.FC<QuestionUploadFormProps> = ({ onCreate
       </div>
 
       <div>
-        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+        <label
+          htmlFor="question-4"
+          className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
+        >
           Takıldığın Nokta (Opsiyonel)
         </label>
         <textarea
+          id="question-4"
           rows={2}
           value={description}
           onChange={(e) => setDescription(e.target.value)}
@@ -215,6 +235,7 @@ export const QuestionUploadForm: React.FC<QuestionUploadFormProps> = ({ onCreate
             />
             <button
               type="button"
+              aria-label="Seçilen fotoğrafı kaldır"
               onClick={clearImage}
               className="absolute top-2.5 right-2.5 p-1.5 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-rose-600 hover:text-white shadow-sm transition"
               title="Görseli kaldır"
@@ -263,7 +284,7 @@ export const QuestionUploadForm: React.FC<QuestionUploadFormProps> = ({ onCreate
       <button
         type="submit"
         disabled={submitting}
-        className="w-full flex items-center justify-center gap-2 rounded-xl bg-[#0F2942] dark:bg-teal-600 hover:bg-[#173a5e] dark:hover:bg-teal-500 disabled:opacity-60 text-white font-bold py-3 text-sm transition shadow-sm"
+        className="vk-primary w-full flex items-center justify-center gap-2 rounded-xl bg-[#0F2942] dark:bg-teal-600 hover:bg-[#173a5e] dark:hover:bg-teal-500 disabled:opacity-60 text-white font-bold py-3 text-sm transition shadow-sm"
       >
         <Send className="h-4 w-4" />
         {submitting ? 'Optimize Ediliyor ve Gönderiliyor...' : 'Soruyu Havuza Gönder'}

@@ -1,3 +1,4 @@
+import { useStatusEditor, StatusBadge } from '@/components/common/QuestionStatus';
 import { QuestionUploadForm } from '@/components/student/QuestionUploadForm';
 import { useEffect, useState } from 'react';
 import {
@@ -177,6 +178,7 @@ export function QuestionAdmin() {
   );
 }
 function Records({ channel }: { channel?: string }) {
+  const editor = useStatusEditor();
   const [rows, setRows] = useState<(Question | ChatMessage)[]>([]);
   const [term, search] = useState('');
   const [count, more] = useState(30);
@@ -242,6 +244,7 @@ function Records({ channel }: { channel?: string }) {
         onChange={(e) => search(e.target.value)}
       />
       {error && <p role="alert">{error}</p>}
+      {editor.panel}
       <div className="overflow-auto">
         <table className="vk-grid">
           <thead>
@@ -263,7 +266,7 @@ function Records({ channel }: { channel?: string }) {
                     <>
                       <strong>{r.title}</strong>
                       <p>
-                        {r.topic} · {r.status}
+                        {r.topic} <StatusBadge status={r.status} />
                       </p>
                     </>
                   ) : (
@@ -279,6 +282,7 @@ function Records({ channel }: { channel?: string }) {
                   )}
                 </td>
                 <td>
+                  {'title' in r && editor.button(r)}
                   <button className="vk-accent" onClick={() => action(r)}>
                     {channel ? 'Sil' : 'Düzenle'}
                   </button>

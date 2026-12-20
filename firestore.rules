@@ -81,11 +81,20 @@ service cloud.firestore {
     // =========================================================================
     // 1. KULLANICILAR KOLEKSİYONU (users)
     // =========================================================================
+    function validProfilePhoto(n) {
+      let url = n.get('photoURL', null);
+      return n.get('photoSource', 'google') in ['google','none','upload']
+        && (url == null || (url is string && (
+          (url.size() <= 2048 && url.matches('https://[^/]+/.*'))
+          || (url.size() <= 64000 && url.size() > 23 && url[0:23] == 'data:image/jpeg;base64,')
+        )));
+    }
     match /users/{userId} {
       allow read: if isActiveUser() || isOwner(userId);
 
       // İstemci yalnızca kendi adına 'student' rolüyle ve bansız kayıt oluşturabilir.
       allow create: if isOwner(userId)
+        && validProfilePhoto(request.resource.data)
         && request.resource.data.uid == userId
         && request.resource.data.role == 'student'
         && request.resource.data.isBanned == false
@@ -102,8 +111,10 @@ service cloud.firestore {
       allow update: if (
         isActiveUser()
         && isOwner(userId)
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
-          'uid', 'role', 'isBanned', 'banReason', 'stats', 'createdAt'
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['photoURL','photoSource'])
+          || validProfilePhoto(request.resource.data))
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'displayName', 'photoURL', 'photoSource', 'gradeLevel', 'specialties', 'updatedAt'
         ])
         && request.resource.data.displayName is string
         && request.resource.data.displayName.size() >= 2
@@ -131,6 +142,21 @@ service cloud.firestore {
     // 2. SORU HAVUZU KOLEKSİYONU (questions) & TOPLULUK ÇÖZÜMLERİ
     // =========================================================================
     match /questions/{questionId} {
+      function clearedLock() {
+        let n = request.resource.data;
+        return n.lockedBy == null && n.lockedByName == null && n.lockedAt == null && n.lockExpiresAt == null;
+      }
+      function statusFieldsOnly() {
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status','lockedBy','lockedByName','lockedAt','lockExpiresAt','updatedAt'
+        ]);
+      }
+      function validSolution() {
+        let n = request.resource.data;
+        return (n.solutionImageUrl == null && n.solutionImagePath == null
+          && n.solutionNote is string && n.solutionNote.size() <= 2000 && n.solutionNote.trim().size() >= 3)
+          || (n.solutionImageUrl != null && isValidImageUrl(n.solutionImageUrl) && n.solutionImagePath is string);
+      }
       allow read: if isActiveUser();
 
       allow create: if isActiveUser()
@@ -139,6 +165,8 @@ service cloud.firestore {
         && request.resource.data.lockedBy == null
         && request.resource.data.solvedBy == null
         && request.resource.data.solutionImageUrl == null
+        && request.resource.data.get('solutionNote', null) == null
+        && request.resource.data.get('studentRating', null) == null
         && validTopic(request.resource.data.topic)
         && request.resource.data.title is string
         && request.resource.data.title.size() >= 3
@@ -158,38 +186,41 @@ service cloud.firestore {
           )
           && request.resource.data.status == 'cozuluyor'
           && request.resource.data.lockedBy == request.auth.uid
+          && request.resource.data.lockedAt == request.time
+          && request.resource.data.lockExpiresAt > request.time
+          && request.resource.data.lockExpiresAt <= request.time + duration.value(30, 'm')
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'status', 'lockedBy', 'lockedByName', 'lockedAt', 'lockExpiresAt', 'updatedAt'
           ])
         )
         ||
-        // B) Soruyu kilitleyen öğretmen kilidi bırakır: 'cozuluyor' -> 'bekliyor'
+        // Release an assignment or reopen a completed answer without discarding it.
         (
           isTeacher()
-          && resource.data.status == 'cozuluyor'
-          && resource.data.lockedBy == request.auth.uid
+          && ((resource.data.status == 'cozuluyor'
+              && (resource.data.lockedBy == request.auth.uid || isAdmin() || resource.data.get('lockExpiresAt', request.time) < request.time))
+            || (resource.data.status == 'cozuldu' && (resource.data.solvedBy == request.auth.uid || isAdmin())))
           && request.resource.data.status == 'bekliyor'
-          && request.resource.data.lockedBy == null
-          && request.resource.data.lockedByName == null
-          && request.resource.data.lockedAt == null
-          && request.resource.data.lockExpiresAt == null
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'status', 'lockedBy', 'lockedByName', 'lockedAt', 'lockExpiresAt', 'updatedAt'
-          ])
+          && clearedLock()
+          && statusFieldsOnly()
         )
         ||
-        // C) Yalnızca soruyu kilitlemiş olan öğretmen resmi çözümü yükleyebilir
         (
           isTeacher()
-          && resource.data.status == 'cozuluyor'
-          && resource.data.lockedBy == request.auth.uid
+          && (resource.data.status == 'bekliyor' || (resource.data.status == 'cozuluyor'
+            && (resource.data.lockedBy == request.auth.uid || resource.data.lockExpiresAt < request.time)))
           && request.resource.data.status == 'cozuldu'
           && request.resource.data.solvedBy == request.auth.uid
-          && isValidImageUrl(request.resource.data.solutionImageUrl)
-          && request.resource.data.solutionImagePath is string
+          && request.resource.data.solvedAt == request.time
+          && request.resource.data.get('studentRating', null) == null
+          && (clearedLock() || (!request.resource.data.diff(resource.data).affectedKeys().hasAny([
+            'lockedBy','lockedByName','lockedAt','lockExpiresAt'
+          ]) && resource.data.lockedBy == request.auth.uid))
+          && validSolution()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'status', 'solutionImageUrl', 'solutionImagePath', 'solutionNote',
-            'solvedBy', 'solvedByName', 'solvedAt', 'updatedAt'
+            'solvedBy', 'solvedByName', 'solvedAt', 'updatedAt', 'studentRating',
+            'lockedBy','lockedByName','lockedAt','lockExpiresAt'
           ])
         )
         ||
@@ -197,6 +228,7 @@ service cloud.firestore {
         (
           resource.data.studentId == request.auth.uid
           && resource.data.status == 'cozuldu'
+          && resource.data.get('studentRating', null) == null
           && request.resource.data.studentRating is int
           && request.resource.data.studentRating >= 1
           && request.resource.data.studentRating <= 5
@@ -205,8 +237,9 @@ service cloud.firestore {
           ])
         )
         ||
-        // E) Admin moderasyon yetkisi
-        isAdmin()
+        (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title','updatedAt'])
+          && request.resource.data.title is string && request.resource.data.title.size() >= 3
+          && request.resource.data.title.size() <= 150)
       );
 
       allow delete: if isAdmin()
@@ -363,6 +396,18 @@ service cloud.firestore {
     // =========================================================================
     // 7. SİSTEM İSTATİSTİKLERİ (systemStats)
     // =========================================================================
+    match /settings/learning {
+      allow get: if isActiveUser();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['announcement','showSources','showAnnouncement','updatedAt','updatedBy'])
+        && request.resource.data.announcement is string
+        && request.resource.data.announcement.size() <= 500
+        && request.resource.data.showAnnouncement is bool
+        && request.resource.data.showSources is bool
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.updatedBy == request.auth.uid;
+    }
+
     match /systemStats/{statId} {
       allow read: if isAdmin();
       allow write: if false;

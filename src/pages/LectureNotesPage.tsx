@@ -1,7 +1,19 @@
+import { SearchBox } from '@/components/common/SearchBox';
+import { NoteSources } from '@/components/NoteSources';
 import type { LectureNote } from '@/types/note';
 import { TableEditor, checkTable } from '@/components/ChemistryTable';
 import React, { useRef, useState } from 'react';
-import { ChevronRight, FileText, ImagePlus, Plus, Trash2, X } from 'lucide-react';
+import {
+  Files,
+  Table2,
+  Library,
+  ChevronRight,
+  FileText,
+  ImagePlus,
+  Plus,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { CHEMISTRY_TOPICS, GRADE_LEVELS } from '@/config/constants';
 import { useAuth } from '@/contexts/AuthContext';
 import { createLectureNote, deleteLectureNote, editNote } from '@/services/noteService';
@@ -100,7 +112,7 @@ export function LectureNotesPage({ mode = 'all' }: { mode?: 'all' | 'tables' | '
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h1 className="text-2xl font-extrabold tracking-tight">
-            {tables ? 'Kimya tabloları' : 'Ders Notları'}
+            {tables ? 'Kimya tabloları' : 'Ders notları'}
           </h1>
           {isTeacherOrAdmin && (
             <button
@@ -121,39 +133,48 @@ export function LectureNotesPage({ mode = 'all' }: { mode?: 'all' | 'tables' | '
             </button>
           )}
         </div>
-        <div className="flex gap-2 items-center">
-          <select
-            aria-label="Konu"
-            value={topicFilter}
-            onChange={(e) => setTopicFilter(e.target.value)}
-            className="min-w-0 flex-1 sm:flex-none sm:w-72 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3 font-semibold text-sm"
-          >
-            <option value="all">Tüm konular</option>
-            {CHEMISTRY_TOPICS.map((t) => (
-              <option key={t}>{t}</option>
-            ))}
-          </select>
-          {topicFilter !== 'all' && (
-            <button className="vk-accent" onClick={() => setTopicFilter('all')}>
-              <X size={18} />
-              Temizle
-            </button>
+        <div className="note-tools">
+          <div className="flex gap-2 items-center">
+            <select
+              aria-label="Konu"
+              value={topicFilter}
+              onChange={(e) => setTopicFilter(e.target.value)}
+              className="min-w-0 flex-1 sm:flex-none sm:w-72 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3 font-semibold text-sm"
+            >
+              <option value="all">Tüm konular</option>
+              {CHEMISTRY_TOPICS.map((t) => (
+                <option key={t}>{t}</option>
+              ))}
+            </select>
+            {topicFilter !== 'all' && (
+              <button className="vk-accent" onClick={() => setTopicFilter('all')}>
+                <X size={18} />
+                Temizle
+              </button>
+            )}
+          </div>
+          {mode === 'all' && (
+            <div className="note-kinds" role="group" aria-label="İçerik türü">
+              {['all', 'pdf', 'table'].map((f) => (
+                <button
+                  key={f}
+                  onClick={() => filterBy(f)}
+                  aria-pressed={f === filter}
+                  className={f === filter ? 'vk-primary' : 'px-3 vk-accent'}
+                >
+                  {f === 'all' ? (
+                    <Library size={18} aria-hidden />
+                  ) : f === 'pdf' ? (
+                    <Files size={18} aria-hidden />
+                  ) : (
+                    <Table2 size={18} aria-hidden />
+                  )}
+                  {f === 'all' ? 'Tümü' : f === 'pdf' ? 'PDF' : 'Tablolar'}
+                </button>
+              ))}
+            </div>
           )}
         </div>
-        {mode === 'all' && (
-          <div className="flex flex-wrap gap-2">
-            {['all', 'pdf', 'table'].map((f) => (
-              <button
-                key={f}
-                onClick={() => filterBy(f)}
-                aria-pressed={f === filter}
-                className={f === filter ? 'vk-primary' : 'px-3 vk-accent'}
-              >
-                {f === 'all' ? 'Tümü' : f === 'pdf' ? 'PDF' : 'Tablolar'}
-              </button>
-            ))}
-          </div>
-        )}
         {error && !showCreateForm && <p role="alert">{error}</p>}
         {isTeacherOrAdmin && showCreateForm && (
           <form
@@ -173,10 +194,14 @@ export function LectureNotesPage({ mode = 'all' }: { mode?: 'all' | 'tables' | '
             {!editing && (
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  <label
+                    htmlFor="note-1"
+                    className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                  >
                     Kimya Alt Dalı
                   </label>
                   <select
+                    id="note-1"
                     value={topic}
                     onChange={(e) => setTopic(e.target.value as ChemistryTopic)}
                     className="w-full rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs text-slate-800 dark:text-slate-100"
@@ -189,10 +214,14 @@ export function LectureNotesPage({ mode = 'all' }: { mode?: 'all' | 'tables' | '
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  <label
+                    htmlFor="note-2"
+                    className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                  >
                     Sınıf / Seviye
                   </label>
                   <select
+                    id="note-2"
                     value={gradeLevel}
                     onChange={(e) => setGradeLevel(e.target.value)}
                     className="w-full rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs text-slate-800 dark:text-slate-100"
@@ -206,10 +235,14 @@ export function LectureNotesPage({ mode = 'all' }: { mode?: 'all' | 'tables' | '
                 </div>
                 {!tables && (
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    <label
+                      htmlFor="note-3"
+                      className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                    >
                       Görsel veya PDF (en fazla 5 MB)
                     </label>
                     <input
+                      id="note-3"
                       ref={fileRef}
                       type="file"
                       accept="image/jpeg,image/png,image/webp,application/pdf,.pdf"
@@ -244,10 +277,14 @@ export function LectureNotesPage({ mode = 'all' }: { mode?: 'all' | 'tables' | '
             {(tables || editing?.table) && <TableEditor value={table} change={setTable} />}
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              <label
+                htmlFor="note-4"
+                className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
+              >
                 Başlık
               </label>
               <input
+                id="note-4"
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
@@ -258,10 +295,14 @@ export function LectureNotesPage({ mode = 'all' }: { mode?: 'all' | 'tables' | '
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              <label
+                htmlFor="note-5"
+                className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
+              >
                 Ders Notu İçeriği
               </label>
               <textarea
+                id="note-5"
                 rows={5}
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
@@ -289,6 +330,7 @@ export function LectureNotesPage({ mode = 'all' }: { mode?: 'all' | 'tables' | '
           </form>
         )}
 
+        {mode === 'all' && !showCreateForm && <NoteSources />}
         <NoteList
           kind={tables ? 'table' : mode === 'notes' ? 'notes' : filter}
           onEdit={(n) => {
@@ -323,13 +365,21 @@ function NoteList({
   onDelete: (n: LectureNote) => void;
 }) {
   const { role, appUser } = useAuth();
-  const feed = useNotes(topic, kind);
+  const [query, search] = useState('');
+  const feed = useNotes(topic, kind, query);
   return (
     <>
+      <SearchBox label="Yüklenen notlarda ara" value={query} onChange={search} />
+      {query && (
+        <p className="vk-meta" role="status">
+          {feed.notes.length} sonuç
+          {feed.more && ' · Daha fazla not yükleyerek aramayı genişletebilirsin.'}
+        </p>
+      )}
       {feed.offline && <p role="status">Çevrimdışı · Yalnızca cihazdaki notlar gösteriliyor.</p>}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
         {feed.notes.map((n) => (
-          <article key={n.id} className="vk-card flex flex-col">
+          <article key={n.id} className="vk-card note-entry flex flex-col">
             <button className="vk-open flex-1" onClick={() => feed.open(n.id)}>
               {n.imageUrl ? (
                 <img
@@ -340,7 +390,7 @@ function NoteList({
                   className="w-20 h-28 object-contain rounded-md bg-slate-100"
                 />
               ) : (
-                <span className="grid place-items-center rounded-md w-20 h-28 bg-teal-50 text-teal-800">
+                <span className="grid place-items-center rounded-md w-20 h-28 note-symbol">
                   {n.pdf ? (
                     <strong>
                       PDF
@@ -394,7 +444,7 @@ function NoteList({
         <button className="vk-primary" onClick={feed.load}>
           Daha fazla göster
         </button>
-      ) : !feed.notes.length && !feed.offline ? (
+      ) : !query && !feed.notes.length && !feed.offline ? (
         <p>Bu konuda henüz ders notu yok.</p>
       ) : null}
       {feed.active && <NoteReader feed={feed} />}

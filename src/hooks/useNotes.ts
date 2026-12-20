@@ -1,8 +1,9 @@
+import { matchesSearch } from '@/components/common/SearchBox';
 import { useEffect, useRef, useState } from 'react';
 import { subscribeLectureNotes, type NotePage } from '@/services/noteService';
 import type { LectureNote } from '@/types/note';
 
-export function useNotes(topic: string, kind = 'all') {
+export function useNotes(topic: string, kind = 'all', query = '') {
   const [pages, setPages] = useState<(NotePage & { after?: string })[]>([]);
   const [count, request] = useState(1);
   const [retryKey, retry] = useState(0);
@@ -13,9 +14,11 @@ export function useNotes(topic: string, kind = 'all') {
   const last = pages[pages.length - 1];
   const unique = new Map<string, LectureNote>();
   pages.forEach((page) => page.notes.forEach((note) => unique.set(note.id, note)));
-  const notes = Array.from(unique.values()).filter((n) =>
-    kind === 'table' ? !!n.table : kind === 'pdf' ? !!n.pdf : kind === 'notes' ? !n.table : true,
-  );
+  const notes = Array.from(unique.values())
+    .filter((n) =>
+      kind === 'table' ? !!n.table : kind === 'pdf' ? !!n.pdf : kind === 'notes' ? !n.table : true,
+    )
+    .filter((n) => matchesSearch(query, n.title, n.topic, n.authorName, n.content));
   const loading = pages.length < count && !error;
   const more = !!last?.cursor;
   const offline = !online || !!last?.cached;
@@ -99,9 +102,18 @@ export function useNotes(topic: string, kind = 'all') {
   }, [active, pages, loading, error, offline, index, more]);
 
   useEffect(() => {
-    if (kind !== 'all' && !notes.length && more && !loading && !error && !offline && pages.length === 1)
+    if (
+      !query &&
+      kind !== 'all' &&
+      !notes.length &&
+      more &&
+      !loading &&
+      !error &&
+      !offline &&
+      pages.length === 1
+    )
       request(2);
-  }, [kind, notes.length, more, loading, error, offline, pages.length]);
+  }, [query, kind, notes.length, more, loading, error, offline, pages.length]);
   function open(id: string) {
     setSequence(notes);
     select(id);

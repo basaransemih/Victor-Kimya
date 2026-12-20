@@ -1,3 +1,6 @@
+import { LearningSettings } from '@/components/admin/LearningSettings';
+import { BulkNotes } from '@/components/teacher/BulkNotes';
+import { Link } from 'react-router-dom';
 import { ChannelAdmin, QuestionAdmin } from '@/components/admin/ContentAdmin';
 import { LectureNotesPage } from './LectureNotesPage';
 import React, { useEffect, useState } from 'react';
@@ -32,7 +35,12 @@ export const AdminDashboard: React.FC = () => {
 
   return (
     <main className="vk-admin max-w-7xl mx-auto px-4 py-5 space-y-4">
-      <h1 className="text-2xl font-extrabold">Yönetim merkezi</h1>
+      <div className="flex flex-wrap gap-2 justify-between items-center">
+        <h1 className="text-2xl font-extrabold">Yönetim merkezi</h1>
+        <Link className="vk-accent font-bold py-3" to="/teacher">
+          Öğretmen panelini aç
+        </Link>
+      </div>
       <nav className="flex flex-wrap gap-1" aria-label="Yönetim bölümleri">
         {[
           'Özet',
@@ -43,6 +51,8 @@ export const AdminDashboard: React.FC = () => {
           'Kanallar',
           'Mesajlar',
           'Şikâyetler',
+          'Toplu yükle',
+          'Ayarlar',
         ].map((t) => (
           <button
             key={t}
@@ -55,6 +65,8 @@ export const AdminDashboard: React.FC = () => {
           </button>
         ))}
       </nav>
+      {tab === 'Ayarlar' && <LearningSettings />}
+      {tab === 'Toplu yükle' && <BulkNotes />}
       {tab === 'Özet' && <AnalyticsPanel stats={stats} users={users} />}
       {tab === 'Kullanıcılar' && <UserManagement users={users} />}
       {tab === 'Şikâyetler' && <ModerationPanel reports={reports} />}

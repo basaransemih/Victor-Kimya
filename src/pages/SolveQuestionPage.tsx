@@ -21,7 +21,9 @@ export const SolveQuestionPage: React.FC = () => {
 
   const [question, setQuestion] = useState<Question | null>(null);
   const [loading, setLoading] = useState(true);
-  const [inputMode, setInputMode] = useState<'canvas' | 'photo'>('canvas');
+  const [inputMode, setInputMode] = useState<'canvas' | 'photo'>(
+    searchParams.get('input') === 'photo' ? 'photo' : 'canvas',
+  );
 
   const isTeacherOrAdmin = role === 'teacher' || role === 'admin';
   const requestedCommunity = searchParams.get('mode') === 'community';
@@ -65,7 +67,8 @@ export const SolveQuestionPage: React.FC = () => {
           Resmi Çözüm Kilidi Size Ait Değil
         </h2>
         <p className="text-xs text-slate-600 dark:text-slate-400">
-          Resmi çözüm göndermek için soruyu havuzdan kilitlemiş olmalısınız. Dilerseniz topluluk çözümü olarak ekleyebilirsiniz.
+          Resmi çözüm göndermek için soruyu havuzdan kilitlemiş olmalısınız. Dilerseniz topluluk çözümü
+          olarak ekleyebilirsiniz.
         </p>
         <div className="flex items-center justify-center gap-3">
           <button
@@ -89,14 +92,7 @@ export const SolveQuestionPage: React.FC = () => {
     if (canvasMode === 'official') {
       await submitSolution(question.id, appUser.uid, appUser.displayName, blob, note);
     } else {
-      await submitCommunitySolution(
-        question.id,
-        appUser.uid,
-        appUser.displayName,
-        role,
-        blob,
-        note
-      );
+      await submitCommunitySolution(question.id, appUser.uid, appUser.displayName, role, blob, note);
     }
     navigate('/pool', { replace: true });
   };
@@ -131,9 +127,7 @@ export const SolveQuestionPage: React.FC = () => {
             {canvasMode === 'official' ? 'Resmi Öğretmen Çözümü' : 'Topluluk Çözümü'}
           </span>
           <div className="text-right">
-            <span className="text-xs font-bold text-[#0F2942] dark:text-teal-400">
-              {question.topic}
-            </span>
+            <span className="text-xs font-bold text-[#0F2942] dark:text-teal-400">{question.topic}</span>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
               {question.studentName} • {question.gradeLevel}
             </p>

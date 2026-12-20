@@ -2,7 +2,7 @@ import { lazy, Suspense } from 'react';
 import { ChemistryTable } from './ChemistryTable';
 const PdfReader = lazy(() => import('./PdfReader'));
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ChevronLeft, ChevronRight, Expand } from 'lucide-react';
+import { Type, ArrowLeft, ChevronLeft, ChevronRight, Expand } from 'lucide-react';
 import { Overlay, swipe } from './common/Overlay';
 import { ImageViewer } from './common/ImageViewer';
 import type { useNotes } from '@/hooks/useNotes';
@@ -15,6 +15,7 @@ export function NoteReader({ feed }: { feed: ReturnType<typeof useNotes> }) {
   const moved = useRef(false);
   const [zoom, setZoom] = useState(false);
   const [failed, setFailed] = useState('');
+  const [large, setLarge] = useState(() => localStorage.getItem('vk-reading') === 'large');
   const body = useRef<HTMLDivElement>(null);
   const step = (delta: number) => {
     const next = sequence[index + delta];
@@ -42,9 +43,19 @@ export function NoteReader({ feed }: { feed: ReturnType<typeof useNotes> }) {
             <ArrowLeft />
           </button>
           <span className="vk-accent font-bold text-sm">{note.topic}</span>
-          <span aria-live="polite" className="ml-auto text-sm">
+          <span aria-live="polite" className="ml-auto text-sm shrink-0">
             Not {index + 1}
           </span>
+          <button
+            aria-label="Büyük yazı ve geniş satır aralığı"
+            aria-pressed={large}
+            onClick={() => {
+              setLarge(!large);
+              localStorage.setItem('vk-reading', large ? 'normal' : 'large');
+            }}
+          >
+            <Type aria-hidden size={21} />
+          </button>
         </header>
         <div
           ref={body}
@@ -115,7 +126,12 @@ export function NoteReader({ feed }: { feed: ReturnType<typeof useNotes> }) {
             </Suspense>
           )}
           {note.table && <ChemistryTable key={note.id} value={note.table} />}
-          <p className="mx-auto mt-5 max-w-[70ch] px-4 whitespace-pre-wrap text-[17px] leading-[1.6]">
+          <p
+            className={
+              'mx-auto mt-5 max-w-[70ch] px-4 whitespace-pre-wrap ' +
+              (large ? 'text-[22px] leading-[1.85]' : 'text-[17px] leading-[1.6]')
+            }
+          >
             {note.content}
           </p>
         </div>
