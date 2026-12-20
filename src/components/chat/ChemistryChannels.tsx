@@ -1,3 +1,4 @@
+import { ZoomImage } from '@/components/common/ImageViewer'
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Flag, Hash, ImagePlus, Send, Trash2, X } from 'lucide-react';
 import { ChatChannel, ChatMessage } from '@/types/chat';
@@ -202,7 +203,7 @@ export const ChemistryChannels: React.FC = () => {
                     </div>
 
                     {m.imageUrl && !m.isDeleted && (
-                      <img
+                      <ZoomImage
                         src={m.imageUrl}
                         alt="Sohbet görseli"
                         loading="lazy"

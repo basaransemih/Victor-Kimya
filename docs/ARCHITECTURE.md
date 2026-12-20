@@ -1,10 +1,17 @@
 # Victor Kimya — Mimari Tasarım, Klasör Yapısı ve Veri Şeması
 
-## 1. Proje Klasör Yapısı (Web + Android APK + Cloud Functions)
+## Mobil okuyucu ve görsel akışı
+
+- `LectureNotesPage` konu değiştiğinde önceki sorgu dinleyicilerini kapatır. `useNotes` her sayfada 30 not gösterir. Sonraki kaydın varlığını belirlemek için 31 kayıt ister ve bir sonraki sayfayı gösterilen son belgenin ardından başlatır.
+- `NoteReader` açıkken seçili kimliği ve okuma sırasını korur. `ImageViewer` yakınlaştırmayı ve sürüklemeyi yönetir. `Overlay` tarayıcı ve Android geri olaylarını dinler.
+- `storageService.ts` yeni görselleri Firestore belgesinde veri adresi olarak saklar. `firestore://` yolları uygulama içi tanımlayıcılardır. Storage kuralları ve CORS dosyası ayrı dosya depolamasına geçilirse kullanılabilir.
+
+## 1. Web ve Cloud Functions
+
+Android projesi ve Capacitor yapılandırması [Android deposunda](https://github.com/basaransemih/Victor-Kimya-Android) bulunur.
 
 ```text
 VictorKimya/
-├── android/                          # Capacitor tarafından üretilen native Android projesi (APK çıktısı)
 ├── docs/
 │   └── ARCHITECTURE.md               # Sistem mimarisi, veri şeması ve güvenlik dokümantasyonu
 ├── functions/                        # Firebase Cloud Functions (Node.js / TypeScript)
@@ -79,7 +86,6 @@ VictorKimya/
 │   └── utils/
 │       ├── imageCompression.ts       # 5MB sınırına uygun istemci tarafı ön sıkıştırma & MIME doğrulama
 │       └── canvasExport.ts           # Soru görseli + çizim katmanını tek PNG/JPEG olarak birleştirme
-├── capacitor.config.ts               # Capacitor Android yapılandırması (kamera, dosya, AppId)
 ├── firebase.json                     # Firebase Rules, Indexes, Functions, Hosting, Emulator ayarları
 ├── firestore.rules                   # Cloud Firestore güvenlik kuralları
 ├── firestore.indexes.json            # Bileşik sorgu indeksleri
@@ -129,15 +135,15 @@ Yalnızca kullanıcının kendisi ve Admin tarafından okunabilir.
 | `gradeLevel` | `string` | Sınıf / sınav seviyesi |
 | `title` | `string` | Kısa soru başlığı (3-150 karakter) |
 | `description` | `string` | Öğrencinin ek açıklaması (maks. 2000 karakter) |
-| `imageUrl` | `string` | Storage indirme URL'si |
-| `imagePath` | `string` | Storage yolu (`questions/{studentId}/{questionId}.jpg`) |
+| `imageUrl` | `string` | Sıkıştırılmış JPEG veri adresi veya HTTPS URL'si |
+| `imagePath` | `string` | Mantıksal yol (`firestore://questions/{studentId}/{questionId}`) |
 | `status` | `'bekliyor' \| 'cozuluyor' \| 'cozuldu'` | Soru yaşam döngüsü durumu |
 | `lockedBy` | `string \| null` | Soruyu kilitleyen öğretmenin UID'si |
 | `lockedByName` | `string \| null` | Öğretmen adı |
 | `lockedAt` | `timestamp \| null` | Kilitleme zamanı |
 | `lockExpiresAt` | `timestamp \| null` | Kilit zaman aşımı (ör. +25 dakika) |
 | `solutionImageUrl` | `string \| null` | Birleştirilmiş çözüm görseli URL'si |
-| `solutionImagePath` | `string \| null` | Storage yolu (`solutions/{teacherId}/{questionId}/solution.png`) |
+| `solutionImagePath` | `string \| null` | Mantıksal yol (`firestore://solutions/{teacherId}/{questionId}`) |
 | `solutionNote` | `string \| null` | Öğretmenin yazılı çözüm notu |
 | `solvedBy` | `string \| null` | Çözen öğretmenin UID'si |
 | `solvedByName` | `string \| null` | Çözen öğretmen adı |

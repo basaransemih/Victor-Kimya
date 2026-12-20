@@ -1,3 +1,4 @@
+import { ZoomImage } from '@/components/common/ImageViewer'
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Award, CheckCircle2, PenTool, Star, Trash2, Users, X } from 'lucide-react';
@@ -75,7 +76,7 @@ export const SolutionViewer: React.FC<SolutionViewerProps> = ({ question, onClos
           <div className="space-y-2">
             <span className="text-xs font-bold text-slate-600 dark:text-slate-300">Soru Görseli</span>
             <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 p-2">
-              <img
+              <ZoomImage
                 src={question.imageUrl}
                 alt={question.title}
                 className="w-full max-h-96 object-contain rounded-xl"
@@ -90,7 +91,7 @@ export const SolutionViewer: React.FC<SolutionViewerProps> = ({ question, onClos
             </span>
             <div className="rounded-2xl border border-teal-200 dark:border-teal-800/70 bg-slate-50 dark:bg-slate-900 p-2 min-h-[220px] flex items-center justify-center">
               {question.solutionImageUrl ? (
-                <img
+                <ZoomImage
                   src={question.solutionImageUrl}
                   alt="Resmi öğretmen çözümü"
                   className="w-full max-h-96 object-contain rounded-xl"
@@ -256,7 +257,7 @@ export const SolutionViewer: React.FC<SolutionViewerProps> = ({ question, onClos
                       </div>
                     </div>
 
-                    <img
+                    <ZoomImage
                       src={sol.imageUrl}
                       alt={`${sol.authorName} çözümü`}
                       className="w-full max-h-72 object-contain rounded-xl bg-white border border-slate-200 dark:border-slate-700"

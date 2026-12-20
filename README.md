@@ -1,68 +1,82 @@
-[![Build and Release Android APK](https://github.com/basaransemih/Victor-Kimya/actions/workflows/release-apk.yml/badge.svg)](https://github.com/basaransemih/Victor-Kimya/actions/workflows/release-apk.yml)
+<p align="center"><img src="public/logo.svg" width="72" alt="Victor Kimya"></p>
 
-# Victor Kimya — Web & Android Kimya Soru Çözüm Platformu
+<h1 align="center">Victor Kimya</h1>
 
-Yalnızca kimya dersine odaklanan, **doğrudan Google ile giriş** destekli, yüksek veri güvenliğine sahip Web + Android (Capacitor APK) platformu.
+<p align="center">Sorunu fotoğrafla paylaş, çözümünü incele, konuyu ders notlarıyla pekiştir.</p>
 
----
+<p align="center">
+  <a href="https://github.com/basaransemih/Victor-Kimya/actions/workflows/checks.yml"><img alt="Web ve mobil testler" src="https://github.com/basaransemih/Victor-Kimya/actions/workflows/checks.yml/badge.svg"></a>
+  <a href="https://github.com/basaransemih/Victor-Kimya-Android/actions/workflows/release-apk.yml"><img alt="Android APK" src="https://github.com/basaransemih/Victor-Kimya-Android/actions/workflows/release-apk.yml/badge.svg"></a>
+</p>
 
-## Temel Özellikler & Sekmeler
+<p align="center">
+  <a href="#web-kurulumu">Web kurulumu</a> ·
+  <a href="https://github.com/basaransemih/Victor-Kimya-Android#readme">Android ve APK</a> ·
+  <a href="docs/ARCHITECTURE.md">Mimari</a> ·
+  <a href="docs/MOBIL-ANALIZ.md">Mobil inceleme</a>
+</p>
 
-- **Sorularım:** Öğrencilerin kamera/galeriden soru yüklediği ve kendi sorularını takip ettiği alan.
-- **Soru Havuzu:** Öğretmenlerin resmi çözüm için soruları kilitleyip kalemle çözdüğü; ayrıca isteyen öğrencilerin de kalemle **Topluluk Çözümü** paylaşabildiği ortak havuz (öğretmenler öğrenci çözümlerine *Öğretmen Onaylı* rozeti verebilir).
-- **Ders Notları:** Öğretmenlerin kimya konu özetlerini ve not görsellerini öğrencilerle paylaştığı sekme.
-- **Kimya Sohbet:** Moderasyonlu `#tyt-kimya`, `#organik-kimya`, `#ayt-kimya`, `#soru-tartisma` kanalları.
-- **Admin Paneli:** Rol atama/kaldırma, ban yönetimi, şikayet moderasyonu ve öğretmen istatistikleri.
+**[Web uygulamasını aç](https://victorkimya.web.app)** · [Web sürümleri](https://github.com/basaransemih/Victor-Kimya/releases) · [Android APK indir](https://github.com/basaransemih/Victor-Kimya-Android/releases/latest)
 
----
+## Telefonda ders çalışma
 
-## 1. Hızlı Kurulum (Web Geliştirme)
+| Notlar | Okuyucu | Yakınlaştırma |
+|:---:|:---:|:---:|
+| <img src="docs/screens/sonra-liste.png" width="245" alt="Konu filtreli not listesi"> | <img src="docs/screens/sonra-not.png" width="245" alt="Kimyasal denge notu"> | <img src="docs/screens/sonra-yakin.png" width="245" alt="Büyütülmüş formül"> |
 
-1. `.env.example` dosyasını `.env` olarak kopyalayıp Firebase ve reCAPTCHA v3 (App Check) bilgilerinizi girin:
-   ```bash
-   cp .env.example .env
-   ```
-2. Bağımlılıkları yükleyin ve geliştirme sunucusunu başlatın:
-   ```bash
-   npm install
-   npm run dev
-   ```
+Ekranlar örnek öğrenci ve ders verileriyle kaydedildi. [Önceki liste](docs/screens/once-liste.png) · [Önceki okuyucu](docs/screens/once-not.png)
 
----
+- **Notları gezmek için** sola veya sağa kaydır. Bilgisayarda ok tuşları da çalışır.
+- **Küçük bir indisi okumak için** görseli açıp çift dokun veya iki parmağınla büyüt. Büyütülmüş görseli sürükleyebilirsin. Bir sonraki nota geçmek için önce sığdır.
+- **Listeye dönmek için** geri tuşunu veya Escape'i kullan. Açık görsel önce kapanır, ardından okuyucu kapanır.
 
-## 2. Firebase Güvenlik Kuralları, Cloud Functions ve Storage CORS
+## Uygulamanın bölümleri
 
-1. Firestore kurallarını, indeksleri ve Storage kurallarını yayınlayın:
-   ```bash
-   firebase deploy --only firestore:rules,firestore:indexes,storage
-   ```
-2. Kalemle çözüm tuvalinde (HTML5 Canvas) soru görselinin CORS hatası vermeden dışa aktarılabilmesi için Storage bucket CORS ayarını uygulayın:
-   ```bash
-   gsutil cors set storage-cors.json gs://<SIZIN_STORAGE_BUCKET_ADINIZ>
-   ```
-3. Cloud Functions'ı derleyip yayınlayın (harici bir AI API anahtarı gerekmez):
-   ```bash
-   cd functions && npm install && npm run build && cd ..
-   firebase deploy --only functions
-   ```
-4. İlk **Admin** kullanıcısını yetkilendirmek için Google ile giriş yaptıktan sonra UID'nizi alıp sunucu betiğini çalıştırın:
-   ```bash
-   cd functions
-   GOOGLE_APPLICATION_CREDENTIALS=/path/to/serviceAccount.json node scripts/grantFirstAdmin.mjs <KULLANICI_UID>
-   ```
+| Bölüm | Yapabileceklerin |
+|---|---|
+| Sorularım | Kameradan veya galeriden soru gönder, öğretmen ve topluluk çözümlerini büyütüp incele. |
+| Havuz | Ortak sorulara çözüm ekle. Öğretmenler soruyu üstlenebilir ve çizim araçlarını kullanabilir. |
+| Notlar | Konu seç, notu aç, sıradaki içeriğe geç. Öğretmenler yazı veya görsel paylaşabilir. |
+| Sohbet | Konu kanallarında mesaj ve görsel paylaş. |
+| Profil | Temayı değiştir, oturumu kapat. Yöneticiler kullanıcı ve moderasyon paneline buradan ulaşır. |
 
----
+## Web kurulumu
 
-## 3. Android Mobil Uygulama (APK Çıktısı)
+React 18, TypeScript, Tailwind CSS, Vite, Firebase ve Capacitor 6 kullanılır. Geliştirme için Node.js 22 ve npm önerilir. Functions çalışma zamanı kendi [paket dosyasında](functions/package.json) tanımlıdır.
 
-1. Web derlemesini alıp Android projesini senkronize edin:
-   ```bash
-   npm run android:sync
-   ```
-2. Native Google Girişi ve Kamera izinleri için Firebase Console'dan indirdiğiniz `google-services.json` dosyasını `android/app/google-services.json` konumuna ekleyin (SHA-1 parmak izinizi Firebase Console'a eklemeyi unutmayın).
-3. Android Studio ile açıp **Build > Build Bundle(s) / APK(s) > Build APK(s)** adımıyla veya Gradle üzerinden APK üretin:
-   ```bash
-   cd android
-   ./gradlew assembleDebug
-   ```
-   Üretilen APK dosyası `android/app/build/outputs/apk/debug/app-debug.apk` yolunda oluşacaktır.
+```bash
+npm ci
+npm ci --prefix functions
+```
+
+[.env.example](.env.example) dosyasını `.env` adıyla kopyala. Firebase web uygulamasının yapılandırmasını gir ve Authentication bölümünde Google girişini etkinleştir. Kullanılmayan reCAPTCHA ve debug değerlerini boş bırak. `VITE_` ile başlayan değerler istemciye dahil edilir. Hizmet hesabı veya imza anahtarı ekleme.
+
+```bash
+npm run dev
+```
+
+Yerel Firebase testleri için Firebase CLI ve Java kurulu olmalı. `VITE_USE_EMULATORS=true` ve `VITE_FIREBASE_PROJECT_ID=demo-victor-kimya` kullan. Önce `npm --prefix functions run build`, ardından ayrı terminalde `npm run emulators` çalıştır. Web sunucusunu ortam değişikliğinden sonra yeniden başlat.
+
+## Doğrulama
+
+```bash
+npm run build
+npm --prefix functions run lint
+npm run test:mobile
+```
+
+Mobil testler Windows'ta Edge, Linux'ta Chrome kullanır. [Test senaryosu](tests/mobile.mjs) gerçek React bileşenlerini 35 örnek not ve taklit Firestore bağlantısıyla çalıştırır. Üretim verisine erişmez. Üç rolü ve sekiz ekran genişliğini kontrol eder. Ekran görüntülerini [docs/screens](docs/screens) içine yazar.
+
+## Sürümler ve Android
+
+Bu depo React arayüzünü, web testlerini ve Firebase yapılandırmasını içerir. Android projesi [Victor-Kimya-Android](https://github.com/basaransemih/Victor-Kimya-Android) deposunda bulunur.
+
+- Her dal gönderiminde ve pull request'te [kontroller](.github/workflows/checks.yml) çalışır.
+- Yeni bir `v*` etiketi gönderildiğinde Actions, `WEB_FIREBASE_ENV` sırrındaki Firebase istemci ayarlarıyla derleme yapar ve testler geçince ZIP paketini SHA-256 özetiyle GitHub Releases'a ekler. Android deposu doğrulanmış paketi kullanır.
+- Hosting dağıtımı ayrı bir adımdır. Hedefi doğruladıktan sonra `npm run build` ve `firebase deploy --only hosting --project victorkimya` komutlarıyla yalnız web sitesini güncelle.
+
+## Firebase yönetimi
+
+- [Firestore kuralları](firestore.rules), [indeksler](firestore.indexes.json), [Storage kuralları](storage.rules) ve [Cloud Functions](functions/src/index.ts) ayrı yönetilir. APK iş akışı Firebase'e dağıtım yapmaz.
+- İlk yöneticiyi atamak için önce Google ile giriş yap. Yetkili bir ortamda `GOOGLE_APPLICATION_CREDENTIALS` değişkenini depo dışındaki hizmet hesabı dosyasına yönlendir ve `node functions/scripts/grantFirstAdmin.mjs <UID>` çalıştır.
+- Yeni görseller Firestore belgelerine sıkıştırılmış JPEG veri adresi olarak yazılır. Yüksek çözünürlüklü dosya geçişi [mobil incelemede](docs/MOBIL-ANALIZ.md) ele alınmıştır.

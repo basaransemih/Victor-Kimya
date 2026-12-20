@@ -3,6 +3,8 @@ import {
   deleteDoc,
   doc,
   limit,
+  startAfter,
+  type QueryDocumentSnapshot,
   onSnapshot,
   orderBy,
   query,
@@ -58,21 +60,34 @@ export async function deleteLectureNote(noteId: string): Promise<void> {
   await deleteDoc(doc(db, 'lectureNotes', noteId));
 }
 
+export type NotePage = {
+  notes: LectureNote[];
+  cursor?: QueryDocumentSnapshot;
+  cached: boolean;
+};
 export function subscribeLectureNotes(
-  topicFilter: string,
-  callback: (notes: LectureNote[]) => void
+  topic: string,
+  cursor: QueryDocumentSnapshot | undefined,
+  receive: (page: NotePage) => void,
+  fail: (error: Error) => void,
 ) {
-  const base = collection(db, 'lectureNotes');
-  const q =
-    topicFilter === 'all'
-      ? query(base, orderBy('createdAt', 'desc'), limit(30))
-      : query(base, where('topic', '==', topicFilter), orderBy('createdAt', 'desc'), limit(30));
-
+  const q = query(
+    collection(db, 'lectureNotes'),
+    ...(topic === 'all' ? [] : [where('topic', '==', topic)]),
+    orderBy('createdAt', 'desc'),
+    ...(cursor ? [startAfter(cursor)] : []),
+    limit(31),
+  );
   return onSnapshot(
     q,
+    { includeMetadataChanges: true },
     (snap) => {
-      callback(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<LectureNote, 'id'>) })));
+      receive({
+        notes: snap.docs.slice(0, 30).map((d) => ({ ...d.data(), id: d.id }) as LectureNote),
+        cursor: snap.size > 30 ? snap.docs[29] : undefined,
+        cached: snap.metadata.fromCache,
+      });
     },
-    (err) => console.error('[subscribeLectureNotes]', err)
+    fail,
   );
 }

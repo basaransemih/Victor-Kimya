@@ -5,7 +5,11 @@
 @layer base {
   html,
   body {
-    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    font-family:
+      'Plus Jakarta Sans',
+      system-ui,
+      -apple-system,
+      sans-serif;
     overscroll-behavior-y: contain;
     -webkit-tap-highlight-color: transparent;
   }
@@ -36,4 +40,156 @@
 
 .pb-safe {
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+:root {
+  --ink: #0f2942;
+  --accent: #0f766e;
+  --paper: #fff;
+  --secondary: #475569;
+  --target: 48px;
+  --gutter: 16px;
+}
+.dark {
+  --ink: #f8fafc;
+  --accent: #5eead4;
+  --paper: #111927;
+  --secondary: #cbd5e1;
+}
+:is(.vk-nav, .vk-dialog, .vk-notes) :is(button, a, select, input:not([type='file'])),
+.vk-bottom a {
+  min-width: var(--target);
+  min-height: var(--target);
+}
+:is(.vk-nav, .vk-dialog, .vk-notes) button:not(.vk-sheet),
+.vk-nav a,
+.vk-bottom a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-weight: 700;
+  font-size: 14px;
+}
+.vk-nav {
+  color: var(--ink);
+  padding-top: env(safe-area-inset-top);
+}
+.vk-nav nav a {
+  padding: 0 var(--gutter);
+}
+.vk-nav a[aria-current] {
+  color: var(--accent);
+  background: rgb(20 184 166 / 0.11);
+  border-radius: 14px;
+}
+.vk-bottom {
+  padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+}
+@media (max-width: 1023px) {
+  .vk-bottom {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.vk-bottom a {
+  flex-direction: column;
+  font-size: 12px;
+  gap: 2px;
+}
+.vk-menu {
+  position: absolute;
+  top: 100%;
+  right: var(--gutter);
+  width: min(320px, 100% - 32px);
+  max-height: calc(100dvh - 9rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow: auto;
+  padding: var(--gutter);
+  font-size: 14px;
+  border-radius: 16px;
+  box-shadow: 0 10px 36px #0f294229;
+}
+.vk-menu,
+.vk-notes,
+.vk-reader {
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+.vk-meta {
+  color: var(--secondary);
+  font-size: 14px;
+}
+.vk-accent {
+  color: var(--accent);
+}
+.vk-card {
+  position: relative;
+  background: var(--paper);
+  border-radius: 16px;
+  border: 1px solid #64748b38;
+}
+.vk-card:hover {
+  border-color: var(--accent);
+}
+.vk-notes .vk-open .vk-meta {
+  font-weight: 500;
+}
+.vk-notes .vk-open {
+  width: 100%;
+  height: 100%;
+  text-align: left;
+  padding: 12px;
+  gap: 12px;
+  border-radius: 16px;
+}
+.vk-primary {
+  color: white;
+  background: #0f2942;
+  padding: 0 12px;
+  border-radius: 14px;
+}
+.dark .vk-primary {
+  background: #0f766e;
+}
+.vk-dialog {
+  margin: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  max-height: none;
+  max-width: none;
+  border: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.vk-dialog::backdrop {
+  background: #020617;
+}
+.vk-reader {
+  background: var(--paper);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+}
+.vk-sheet {
+  margin: 0 12px;
+  width: calc(100% - 24px);
+}
+.vk-close {
+  top: calc(12px + env(safe-area-inset-top));
+}
+.vk-zoom {
+  bottom: calc(12px + env(safe-area-inset-bottom));
+}
+.vk-dialog button:disabled {
+  opacity: 0.45;
+}
+:is(.vk-notes, .vk-nav, .vk-dialog) :focus-visible {
+  outline: 3px solid #0d9488;
+  outline-offset: -3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.vk-notes, .vk-nav, .vk-dialog) * {
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
 }

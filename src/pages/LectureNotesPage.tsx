@@ -1,22 +1,17 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { BookOpen, FileText, ImagePlus, Plus, Trash2, X } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { ChevronRight, FileText, ImagePlus, Plus, Trash2, X } from 'lucide-react';
 import { CHEMISTRY_TOPICS, GRADE_LEVELS } from '@/config/constants';
 import { useAuth } from '@/contexts/AuthContext';
-import {
-  createLectureNote,
-  deleteLectureNote,
-  subscribeLectureNotes,
-} from '@/services/noteService';
-import { LectureNote } from '@/types/note';
+import { createLectureNote, deleteLectureNote } from '@/services/noteService';
+import { NoteReader } from '@/components/NoteReader';
+import { useNotes } from '@/hooks/useNotes';
 import { ChemistryTopic } from '@/types/question';
 
 export const LectureNotesPage: React.FC = () => {
   const { appUser, role } = useAuth();
   const isTeacherOrAdmin = role === 'teacher' || role === 'admin';
 
-  const [notes, setNotes] = useState<LectureNote[]>([]);
   const [topicFilter, setTopicFilter] = useState<string>('all');
-  const [selectedNote, setSelectedNote] = useState<LectureNote | null>(null);
   const [showCreateForm, setShowCreateForm] = useState(false);
 
   const [title, setTitle] = useState('');
@@ -27,11 +22,6 @@ export const LectureNotesPage: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    const unsub = subscribeLectureNotes(topicFilter, setNotes);
-    return () => unsub();
-  }, [topicFilter]);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -73,51 +63,45 @@ export const LectureNotesPage: React.FC = () => {
 
   const handleDelete = async (noteId: string) => {
     if (!window.confirm('Bu ders notunu silmek istediğinize emin misiniz?')) return;
-    await deleteLectureNote(noteId);
-    if (selectedNote?.id === noteId) setSelectedNote(null);
+    try {
+      await deleteLectureNote(noteId);
+    } catch {
+      setError('Not silinemedi. Tekrar deneyin.');
+    }
   };
 
   return (
     <>
-      <main className="max-w-7xl mx-auto px-4 py-6 space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h1 className="text-xl font-extrabold text-[#0F2942] dark:text-white flex items-center gap-2">
-              <FileText className="h-5 w-5 text-teal-600 dark:text-teal-400" />
-              Kimya Ders Notları
-            </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Öğretmenler tarafından paylaşılan özetler, tepkime şemaları ve formül kağıtları.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <select
-              value={topicFilter}
-              onChange={(e) => setTopicFilter(e.target.value)}
-              className="rounded-xl bg-white dark:bg-[#111927] border border-slate-200 dark:border-slate-800 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-sm"
-            >
-              <option value="all">Tüm Kimya Konuları</option>
-              {CHEMISTRY_TOPICS.map((t) => (
-                <option key={t} value={t}>
-                  {t}
-                </option>
-              ))}
-            </select>
-
-            {isTeacherOrAdmin && (
-              <button
-                type="button"
-                onClick={() => setShowCreateForm((v) => !v)}
-                className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0F2942] dark:bg-teal-600 hover:bg-[#173a5e] dark:hover:bg-teal-500 text-white text-xs font-bold transition shadow-sm"
-              >
-                <Plus className="h-4 w-4" />
-                {showCreateForm ? 'Formu Kapat' : 'Ders Notu Paylaş'}
-              </button>
-            )}
-          </div>
+      <main className="vk-notes max-w-7xl mx-auto px-4 py-6 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="text-2xl font-extrabold tracking-tight">Ders Notları</h1>
+          {isTeacherOrAdmin && (
+            <button className="vk-primary" onClick={() => setShowCreateForm(!showCreateForm)}>
+              <Plus size={18} />
+              {showCreateForm ? 'Formu kapat' : 'Not paylaş'}
+            </button>
+          )}
         </div>
-
+        <div className="flex gap-2 items-center">
+          <select
+            aria-label="Konu"
+            value={topicFilter}
+            onChange={(e) => setTopicFilter(e.target.value)}
+            className="min-w-0 flex-1 sm:flex-none sm:w-72 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3 font-semibold text-sm"
+          >
+            <option value="all">Tüm konular</option>
+            {CHEMISTRY_TOPICS.map((t) => (
+              <option key={t}>{t}</option>
+            ))}
+          </select>
+          {topicFilter !== 'all' && (
+            <button className="vk-accent" onClick={() => setTopicFilter('all')}>
+              <X size={18} />
+              Temizle
+            </button>
+          )}
+        </div>
+        {error && !showCreateForm && <p role="alert">{error}</p>}
         {isTeacherOrAdmin && showCreateForm && (
           <form
             onSubmit={handleCreate}
@@ -230,123 +214,74 @@ export const LectureNotesPage: React.FC = () => {
           </form>
         )}
 
-        {notes.length === 0 ? (
-          <div className="bg-white dark:bg-[#111927] border border-slate-200 dark:border-slate-800 rounded-2xl p-12 text-center text-sm text-slate-500 shadow-sm">
-            Bu kategoride henüz paylaşılmış ders notu bulunmuyor.
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {notes.map((n) => {
-              const canDelete = role === 'admin' || n.authorId === appUser?.uid;
-              return (
-                <article
-                  key={n.id}
-                  className="bg-white dark:bg-[#111927] border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden flex flex-col shadow-sm hover:shadow-md transition"
-                >
-                  {n.imageUrl && (
-                    <div className="h-40 bg-slate-100 dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800">
-                      <img
-                        src={n.imageUrl}
-                        alt={n.title}
-                        loading="lazy"
-                        decoding="async"
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
-                  )}
-
-                  <div className="p-4 flex-1 flex flex-col justify-between space-y-3">
-                    <div>
-                      <div className="flex items-center justify-between text-[11px] mb-1">
-                        <span className="text-teal-700 dark:text-teal-400 font-bold">{n.topic}</span>
-                        <span className="text-slate-500 dark:text-slate-400">{n.gradeLevel}</span>
-                      </div>
-                      <h3 className="text-sm font-bold text-slate-900 dark:text-white line-clamp-2">
-                        {n.title}
-                      </h3>
-                      {n.content && (
-                        <p className="text-xs text-slate-600 dark:text-slate-400 mt-1.5 line-clamp-3 whitespace-pre-line">
-                          {n.content}
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
-                      <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                        {n.authorName}
-                      </span>
-
-                      <div className="flex items-center gap-2">
-                        {canDelete && (
-                          <button
-                            type="button"
-                            onClick={() => handleDelete(n.id)}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40"
-                            title="Notu Sil"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => setSelectedNote(n)}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#0F2942] dark:bg-teal-600 hover:bg-[#173a5e] dark:hover:bg-teal-500 text-white text-xs font-semibold"
-                        >
-                          <BookOpen className="h-3.5 w-3.5" />
-                          Oku
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        )}
+        <NoteList key={topicFilter} topic={topicFilter} onDelete={handleDelete} />
       </main>
-
-      {selectedNote && (
-        <div className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-[#111927] border border-slate-200 dark:border-slate-800 rounded-3xl max-w-3xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-5 shadow-2xl">
-            <div className="flex items-start justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-4">
-              <div>
-                <span className="text-xs font-bold text-teal-700 dark:text-teal-400">
-                  {selectedNote.topic} • {selectedNote.gradeLevel}
-                </span>
-                <h2 className="text-lg font-bold text-slate-900 dark:text-white mt-1">
-                  {selectedNote.title}
-                </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Öğretmen: {selectedNote.authorName}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedNote(null)}
-                className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            {selectedNote.imageUrl && (
-              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 p-2">
-                <img
-                  src={selectedNote.imageUrl}
-                  alt={selectedNote.title}
-                  className="w-full max-h-[60vh] object-contain rounded-xl"
-                />
-              </div>
-            )}
-
-            {selectedNote.content && (
-              <div className="rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 text-sm text-slate-800 dark:text-slate-200 whitespace-pre-wrap leading-relaxed">
-                {selectedNote.content}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
     </>
   );
 };
+
+function NoteList({ topic, onDelete }: { topic: string; onDelete: (id: string) => void }) {
+  const { role, appUser } = useAuth();
+  const feed = useNotes(topic);
+  return (
+    <>
+      {feed.offline && <p role="status">Çevrimdışı · Yalnızca cihazdaki notlar gösteriliyor.</p>}
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+        {feed.notes.map((n) => (
+          <article key={n.id} className="vk-card">
+            <button className="vk-open" onClick={() => feed.open(n.id)}>
+              {n.imageUrl ? (
+                <img
+                  loading="lazy"
+                  decoding="async"
+                  src={n.imageUrl}
+                  alt=""
+                  className="w-20 h-28 object-contain rounded-md bg-slate-100"
+                />
+              ) : (
+                <span className="grid place-items-center rounded-md w-20 h-28 bg-teal-50 text-teal-800">
+                  <FileText size={30} />
+                </span>
+              )}
+              <span className="flex flex-col gap-1 flex-1 min-w-0">
+                <span className="vk-accent text-[13px] font-bold">
+                  {n.topic} · {n.gradeLevel}
+                </span>
+                <strong className="text-lg leading-snug line-clamp-2">{n.title}</strong>
+                {!n.imageUrl && <span className="vk-meta line-clamp-2">{n.content}</span>}
+                <span className="vk-meta pr-8 truncate">{n.authorName}</span>
+              </span>
+              <ChevronRight aria-hidden size={18} className="shrink-0 text-slate-500" />
+            </button>
+            {(role === 'admin' || (n.authorId === appUser?.uid && role === 'teacher')) && (
+              <button
+                className="absolute bottom-0 right-0 text-rose-700 dark:text-rose-300 bg-white dark:bg-[#111927] rounded-xl"
+                aria-label={n.title + ' notunu sil'}
+                onClick={() => onDelete(n.id)}
+              >
+                <Trash2 size={18} />
+              </button>
+            )}
+          </article>
+        ))}
+      </div>
+      {feed.error ? (
+        <p role="alert">
+          Notlar yüklenemedi.{' '}
+          <button className="vk-accent" onClick={feed.retry}>
+            Tekrar dene
+          </button>
+        </p>
+      ) : feed.loading ? (
+        <p role="status">Notlar yükleniyor…</p>
+      ) : feed.more ? (
+        <button className="vk-primary" onClick={feed.load}>
+          Daha fazla göster
+        </button>
+      ) : !feed.notes.length && !feed.offline ? (
+        <p>Bu konuda henüz ders notu yok.</p>
+      ) : null}
+      {feed.active && <NoteReader feed={feed} />}
+    </>
+  );
+}

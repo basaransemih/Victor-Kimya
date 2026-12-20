@@ -1,3 +1,4 @@
+import { ZoomImage } from '@/components/common/ImageViewer'
 import React, { useState } from 'react';
 import { Clock, CheckCircle2, PenTool, Trash2, Eye } from 'lucide-react';
 import { Question, QuestionStatus } from '@/types/question';
@@ -85,7 +86,7 @@ export const StudentQuestionList: React.FC<StudentQuestionListProps> = ({
                 className="bg-white dark:bg-[#111927] border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden flex flex-col shadow-sm hover:shadow-md transition"
               >
                 <div className="h-44 bg-slate-100 dark:bg-slate-900 relative overflow-hidden border-b border-slate-100 dark:border-slate-800">
-                  <img
+                  <ZoomImage
                     src={q.imageUrl}
                     alt={q.title}
                     loading="lazy"

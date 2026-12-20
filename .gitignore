@@ -42,3 +42,8 @@ ui-debug.log
 .vscode/*
 !.vscode/extensions.json
 .DS_Store
+
+# Native project lives in Victor-Kimya-Android
+/android/
+/capacitor.config.ts
+/scripts/check-android.mjs
